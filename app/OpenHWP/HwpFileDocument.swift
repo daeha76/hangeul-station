@@ -105,8 +105,17 @@ final class HwpFileDocument: NSDocument {
         super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
     }
 
+    /// 있는 파일은 넘겨보기로, 새 문서는 바로 수정 화면으로 연다.
+    private var startsInReader: Bool {
+        #if DEBUG
+        if FreezeTest.enabled { return false } // 멈춤 점검은 열자마자 글자를 친다
+        #endif
+        return dataToLoad != nil
+    }
+    private var isReading = false
+
     override func makeWindowControllers() {
-        let controller = EditorWindowController()
+        let controller = EditorWindowController(startInReader: startsInReader)
         addWindowController(controller)
         controller.bridge.onStateChange = { [weak self] state in self?.apply(state) }
         controller.bridge.onCommand = { [weak self] command in await self?.perform(command) ?? "failed" }
@@ -140,6 +149,9 @@ final class HwpFileDocument: NSDocument {
             if let name = SelfTest.pdfCheckName, let editor { await SelfTest.pdfCheck(editor, data: data, name: name) }
             #endif
             #if DEBUG
+            if ReaderTest.enabled, let editor { await ReaderTest.run(doc: self, editor: editor) }
+            #endif
+            #if DEBUG
             if FreezeTest.enabled, let editor, let window = editor.window {
                 FreezeTest.run(doc: self, webView: editor.webView, window: window)
             }
@@ -164,6 +176,7 @@ final class HwpFileDocument: NSDocument {
     // MARK: 상태 동기화
 
     private func apply(_ state: StudioState) {
+        isReading = state.reader
         if state.dirty, !isDocumentEdited { updateChangeCount(.changeDone) }
         if !state.dirty, isDocumentEdited { updateChangeCount(.changeCleared) }
     }
@@ -178,6 +191,22 @@ final class HwpFileDocument: NSDocument {
         default: return "failed"
         }
         return "completed"
+    }
+
+    // MARK: 넘겨보기 ↔ 수정 화면
+
+    @objc func toggleReader(_ sender: Any?) {
+        guard let bridge = editor?.bridge else { return }
+        let open = !isReading
+        Task {
+            do { try await bridge.request("reader", ["open": open]) } catch { NSSound.beep() } // 저장 중이면 거절된다
+        }
+    }
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(toggleReader(_:)) else { return super.validateUserInterfaceItem(item) }
+        (item as? NSMenuItem)?.title = isReading ? "수정하기" : "넘겨보기"
+        return editor?.bridge.isReady == true
     }
 
     // MARK: PDF 내보내기·인쇄 (PDFOutput.swift)

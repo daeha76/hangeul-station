@@ -1,0 +1,1106 @@
+diff --git a/rhwp-studio/index.html b/rhwp-studio/index.html
+index 377f321..a8a57e0 100644
+--- a/rhwp-studio/index.html
++++ b/rhwp-studio/index.html
+@@ -75,6 +75,8 @@
+       <div class="menu-item" data-menu="view">
+         <span class="menu-title" data-i18n="menu.view">보기</span>
+         <div class="menu-dropdown">
++          <div class="md-item disabled" data-cmd="view:reader"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.reader.label">넘겨보기</span></div>
++          <div class="md-sep"></div>
+           <div class="md-item" data-cmd="view:zoom-in"><span class="md-icon icon-zoom-menu-in"></span><span class="md-label" data-i18n="command.view.zoomIn.label">확대</span><span class="md-shortcut">Ctrl++</span></div>
+           <div class="md-item" data-cmd="view:zoom-out"><span class="md-icon icon-zoom-menu-out"></span><span class="md-label" data-i18n="command.view.zoomOut.label">축소</span><span class="md-shortcut">Ctrl+-</span></div>
+           <div class="md-item" data-cmd="view:zoom-dialog"><span class="md-icon"></span><span class="md-label" data-i18n="command.view.zoomDialog.label">화면 확대/축소...</span></div>
+diff --git a/rhwp-studio/src/command/commands/file.ts b/rhwp-studio/src/command/commands/file.ts
+index 83e3ff9..b42dd20 100644
+--- a/rhwp-studio/src/command/commands/file.ts
++++ b/rhwp-studio/src/command/commands/file.ts
+@@ -668,6 +668,12 @@ export function captureDesktopPrintPages(services: CommandServices): { svg: stri
+     .map(({ svg, info }) => ({ svg, width: info.width, height: info.height }));
+ }
+ 
++/** OpenHWP: 넘겨보기용 쪽 하나. 인쇄·PDF와 같은 그림이라 보이는 그대로 나온다. */
++export function capturePageForReader(services: CommandServices, page: number): string {
++  const { wasm } = services;
++  return wasm.withPrintJobContext(() => wasm.renderPageSvgWithProfile(page, 'print'));
++}
++
+ function makePrintPages(source: ReturnType<typeof capturePrintSource>, options: PrintMemoOptions): PrintPage[] {
+   return composePrintMemos(source.pages, source.memos, options)
+     .map(({ svg, info }, index) => createPrintPage(svg, info, index));
+diff --git a/rhwp-studio/src/command/commands/view.ts b/rhwp-studio/src/command/commands/view.ts
+index 0d2b8c4..3414149 100644
+--- a/rhwp-studio/src/command/commands/view.ts
++++ b/rhwp-studio/src/command/commands/view.ts
+@@ -412,6 +412,13 @@ export const viewCommands: CommandDef[] = [
+     id: 'view:memo-list',
+     label: t('dialog.memo.viewList'),
+   },
++  {
++    // OpenHWP: 읽기 화면으로. 화면은 main.ts 가 갖고 있어 이벤트로 부탁한다.
++    id: 'view:reader',
++    label: t('command.view.reader.label'),
++    canExecute: (ctx) => ctx.hasDocument,
++    execute(services) { services.eventBus.emit('reader-open-requested'); },
++  },
+   {
+     id: 'view:toggle-grid',
+     label: t('command.view.toggleGrid.label'),
+diff --git a/rhwp-studio/src/desktop/desktop-host.ts b/rhwp-studio/src/desktop/desktop-host.ts
+index c385669..103166b 100644
+--- a/rhwp-studio/src/desktop/desktop-host.ts
++++ b/rhwp-studio/src/desktop/desktop-host.ts
+@@ -31,9 +31,13 @@ export interface DesktopState extends DesktopRevision {
+   format: DesktopFormat | null;
+   dirty: boolean;
+   canNativeSave: boolean;
++  /** OpenHWP: 지금 넘겨보기(읽기 화면)인지 */
++  reader?: boolean;
+ }
+ 
+ export interface DesktopEditor {
++  /** OpenHWP: 넘겨보기(읽기 화면)와 수정 화면을 바꾼다 */
++  setReader?(open: boolean): void;
+   state(): DesktopState;
+   load(bytes: Uint8Array, fileName: string, validate: () => void): Promise<void>;
+   export(format: DesktopFormat): Uint8Array;
+@@ -361,6 +365,13 @@ export class DesktopHost implements DesktopFileCommands {
+         this.editor.theme(theme);
+         return {};
+       }
++      case 'reader': {
++        this.assertIdle();
++        if (typeof params.open !== 'boolean') throw new Error('잘못된 넘겨보기 요청입니다.');
++        if (!this.editor.setReader) throw new Error('이 편집기는 넘겨보기를 지원하지 않습니다.');
++        this.editor.setReader(params.open);
++        return {};
++      }
+       default: throw new Error('지원하지 않는 데스크톱 요청입니다.');
+     }
+   }
+diff --git a/rhwp-studio/src/i18n/locales/en.ts b/rhwp-studio/src/i18n/locales/en.ts
+index 32917e0..b30e203 100644
+--- a/rhwp-studio/src/i18n/locales/en.ts
++++ b/rhwp-studio/src/i18n/locales/en.ts
+@@ -388,6 +388,7 @@ const catalog = {
+   "command.view.themeSkinCommand.oldschool": "Old School",
+   "command.view.themeSystem.themeModeChoiceSystem.label": "System",
+   "command.view.toggleClip.label": "Show Overflow",
++  "command.view.reader.label": "Reader",
+   "command.view.toggleGrid.label": "Show Grid",
+   "command.view.toggleGrid.toolbarLabel": "Show\nGrid",
+   "command.view.toggleGrid.tooltip": "Show Grid",
+@@ -1938,6 +1939,26 @@ const catalog = {
+   "option.diagonalLineTypeOptions.7": "Round dash",
+   "option.diagonalLineTypeOptions.8": "Double solid",
+   "option.diagonalLineTypeOptions.9": "Thin-thick double",
++  "reader.direction": "Scroll",
++  "reader.edit": "Edit",
++  "reader.fitWidth": "Fit Width",
++  "reader.hint": "Page Up, Page Down to turn pages · Home, End for first and last",
++  "reader.horizontal": "Horizontal",
++  "reader.label": "Reader",
++  "reader.layout": "Layout",
++  "reader.next": "Next page",
++  "reader.opening": "Opening document…",
++  "reader.output": "Output",
++  "reader.pageFailed": "Couldn't draw page {n}.",
++  "reader.pageLabel": "Page {n}",
++  "reader.pageNumber": "Page number",
++  "reader.pages": "Document pages",
++  "reader.pdf": "Save as PDF",
++  "reader.prev": "Previous page",
++  "reader.print": "Print",
++  "reader.spread": "Two Pages",
++  "reader.total": "/ {n}",
++  "reader.vertical": "Vertical",
+   "ui.btnAlignCenter.tooltip": "Center",
+   "ui.btnAlignDistribute.tooltip": "Distribute",
+   "ui.btnAlignJustify.tooltip": "Justify",
+diff --git a/rhwp-studio/src/i18n/locales/ko.ts b/rhwp-studio/src/i18n/locales/ko.ts
+index a3e7dad..3ed7a45 100644
+--- a/rhwp-studio/src/i18n/locales/ko.ts
++++ b/rhwp-studio/src/i18n/locales/ko.ts
+@@ -388,6 +388,7 @@ const catalog = {
+   "command.view.themeSkinCommand.oldschool": "올드스쿨",
+   "command.view.themeSystem.themeModeChoiceSystem.label": "시스템 설정",
+   "command.view.toggleClip.label": "잘림 보기",
++  "command.view.reader.label": "넘겨보기",
+   "command.view.toggleGrid.label": "격자 보기",
+   "command.view.toggleGrid.toolbarLabel": "격자\n보기",
+   "command.view.toggleGrid.tooltip": "격자 보기",
+@@ -1938,6 +1939,26 @@ const catalog = {
+   "option.diagonalLineTypeOptions.7": "원형 파선",
+   "option.diagonalLineTypeOptions.8": "이중 실선",
+   "option.diagonalLineTypeOptions.9": "가는-굵은 이중선",
++  "reader.direction": "넘기는 방향",
++  "reader.edit": "수정하기",
++  "reader.fitWidth": "폭 맞춤",
++  "reader.hint": "Page Up, Page Down 쪽 넘기기 · Home, End 처음과 끝",
++  "reader.horizontal": "가로",
++  "reader.label": "넘겨보기",
++  "reader.layout": "보기 방식",
++  "reader.next": "다음 쪽",
++  "reader.opening": "문서를 여는 중이에요…",
++  "reader.output": "출력",
++  "reader.pageFailed": "{n}쪽을 그리지 못했어요.",
++  "reader.pageLabel": "{n}쪽",
++  "reader.pageNumber": "쪽 번호",
++  "reader.pages": "문서 쪽",
++  "reader.pdf": "PDF로 저장",
++  "reader.prev": "앞 쪽",
++  "reader.print": "인쇄",
++  "reader.spread": "두 쪽",
++  "reader.total": "/ {n}쪽",
++  "reader.vertical": "세로",
+   "ui.btnAlignCenter.tooltip": "가운데 정렬",
+   "ui.btnAlignDistribute.tooltip": "배분 정렬",
+   "ui.btnAlignJustify.tooltip": "양쪽 정렬",
+diff --git a/rhwp-studio/src/main.ts b/rhwp-studio/src/main.ts
+index 5b8de39..c3ee23c 100644
+--- a/rhwp-studio/src/main.ts
++++ b/rhwp-studio/src/main.ts
+@@ -36,9 +36,11 @@ import { PluginHostRegistry } from '@/plugin/host';
+ import type { StudioPlugin } from '@/plugin/types';
+ import { CommandDispatcher } from '@/command/dispatcher';
+ import type { EditorContext, CommandServices, EditorEditMode } from '@/command/types';
++import { ReaderView } from '@/reader/reader-view';
++import { continueEditingAtPage } from '@/reader/editor-return';
+ import { defaultShortcuts, matchShortcut } from '@/command/shortcut-map';
+ import { handleDocumentSelectAllShortcut, isTextEditingTarget } from '@/command/document-shortcut-guard';
+-import { captureDesktopPrintPages, confirmSaveBeforeReplacingDocument, fileCommands, flushDeferredPaginationBeforeExplicitOutput } from '@/command/commands/file';
++import { captureDesktopPrintPages, capturePageForReader, confirmSaveBeforeReplacingDocument, fileCommands, flushDeferredPaginationBeforeExplicitOutput } from '@/command/commands/file';
+ import { exportDocumentWithReportForFormat } from '@/command/save-document-format';
+ import { editCommands } from '@/command/commands/edit';
+ import { syncClipMenu, syncTextMarkMenu, syncToolboxMenu, viewCommands } from '@/command/commands/view';
+@@ -2332,6 +2334,28 @@ function showLoadError(error: unknown): void {
+   });
+ }
+ 
++// ─── 넘겨보기 (OpenHWP) ─────────────────────────────
++// 파일을 연 창이면 앱이 문서 시작 전에 <html data-reader="opening"> 을 찍어 둔다.
++const reader = new ReaderView({
++  fileName: () => wasm.fileName,
++  pageSizes() {
++    flushDeferredPaginationBeforeExplicitOutput(commandServices, 'reader');
++    return Array.from({ length: wasm.pageCount }, (_, page) => {
++      const { width, height } = wasm.getPageInfo(page);
++      return { width, height };
++    });
++  },
++  renderPage: page => capturePageForReader(commandServices, page),
++  print: () => { dispatcher.dispatch('file:print'); },
++  exportPdf: () => { dispatcher.dispatch('file:print-to-pdf'); },
++  edit: (page, moved) => continueEditingAtPage(commandServices, page, moved),
++  onChange: () => eventBus.emit('reader-changed'),
++});
++let editorVisiblePage = 0;
++eventBus.on('current-page-changed', page => { editorVisiblePage = page as number; });
++eventBus.on('reader-open-requested', () => reader.open(editorVisiblePage));
++if (document.documentElement.dataset.reader === 'opening') reader.showOpening();
++
+ const initPromise = initialize();
+ 
+ if (desktopTransport) {
+@@ -2353,6 +2377,7 @@ if (desktopTransport) {
+       format: hasDocument ? format : null,
+       dirty: documentState.isDirty(),
+       canNativeSave: hasDocument && isDesktopFormat(sourceFormat) && !wasm.requiresPasswordForSave,
++      reader: reader.isActive,
+     };
+   };
+ 
+@@ -2363,7 +2388,10 @@ if (desktopTransport) {
+         await loadBytes(bytes, fileName, null, performance.now(), {
+           validateBeforeOpen: async () => validate(),
+         });
++        // 처음 여는 파일과, 넘겨보기 중에 다시 불러온 파일(복귀)은 넘겨보기로 보여 준다
++        if (reader.isActive) reader.open();
+       } catch (error) {
++        reader.dismiss();
+         restoreViewAfterFailedOpen();
+         if (isDocumentOpenCancelled(error)) throw new Error('문서 열기가 취소되었습니다.');
+         throw error;
+@@ -2394,6 +2422,10 @@ if (desktopTransport) {
+         fontFaces: getRegisteredLocalFontFaces(),
+       };
+     },
++    setReader(open) {
++      if (open === reader.isActive) return;
++      if (open) reader.open(editorVisiblePage); else reader.close();
++    },
+     theme(theme) {
+       document.documentElement.dataset.rhwpDesktopTheme = theme;
+       const mode = theme === 'highContrast' ? 'system' : theme;
+@@ -2439,11 +2471,13 @@ if (desktopTransport) {
+   eventBus.on('document-mutated', notifyDesktop);
+   eventBus.on('document-agent-changed', notifyDesktop);
+   eventBus.on('document-swapped', notifyDesktop);
++  eventBus.on('reader-changed', notifyDesktop);
+   void initPromise.then(async () => {
+     await startupDocumentFlow;
+     if (rendererInitialized) host.notifyReady();
+-    else host.notifyFailed();
++    else { reader.dismiss(); host.notifyFailed(); }
+   }).catch(error => {
++    reader.dismiss();
+     console.error('[desktop] Studio initialization failed', error);
+     host.notifyFailed();
+   });
+diff --git a/rhwp-studio/src/reader/editor-return.ts b/rhwp-studio/src/reader/editor-return.ts
+new file mode 100644
+index 0000000..7a7c11f
+--- /dev/null
++++ b/rhwp-studio/src/reader/editor-return.ts
+@@ -0,0 +1,28 @@
++/** OpenHWP: 넘겨보기에서 보던 쪽 그대로 수정 화면을 잇는다. */
++import type { CommandServices } from '@/command/types';
++
++const NEARBY_PARAGRAPHS = 5;
++
++/**
++ * 보던 쪽을 화면에 띄우고 커서도 그 쪽에 둔다. 커서가 첫 쪽에 남아 있으면
++ * 글자를 치는 순간 화면이 첫 쪽으로 튀고, 보이지 않는 곳이 고쳐진다.
++ */
++export function continueEditingAtPage(services: CommandServices, page: number, moved: boolean): void {
++  const input = services.getInputHandler();
++  if (moved) {
++    services.gotoPage(page);
++    const position = services.wasm.getPositionOfPage(page);
++    if (input && position.ok) {
++      input.exitFootnoteModeForBodyNavigation();
++      const { sec = 0, para = 0, charOffset = 0 } = position;
++      const place = (paragraph: number, offset: number) => paragraph >= 0
++        && input.moveCursorTo({ sectionIndex: sec, paragraphIndex: paragraph, charOffset: offset });
++      // 표로 시작하는 쪽처럼 커서를 둘 수 없는 문단이면 가까운 문단에 둔다
++      let placed = place(para, charOffset);
++      for (let distance = 1; !placed && distance <= NEARBY_PARAGRAPHS; distance++) {
++        placed = place(para + distance, 0) || place(para - distance, 0);
++      }
++    }
++  }
++  input?.focus();
++}
+diff --git a/rhwp-studio/src/reader/reader-model.ts b/rhwp-studio/src/reader/reader-model.ts
+new file mode 100644
+index 0000000..7aa5497
+--- /dev/null
++++ b/rhwp-studio/src/reader/reader-model.ts
+@@ -0,0 +1,159 @@
++/**
++ * OpenHWP: 넘겨보기(읽기 화면)의 계산만 모은 곳. DOM을 쓰지 않아 단위 시험으로 고정한다.
++ * 보이는 순서는 `order`(쪽 번호 목록)가 정한다 — 나중에 쪽 순서를 바꿔 보는 기능이 이 목록만 고치면 된다.
++ */
++export interface PageSize { width: number; height: number }
++export interface ReaderSettings {
++  /** 넘기는 방향: 세로로 이어지거나 가로로 이어진다 */
++  direction: 'vertical' | 'horizontal';
++  /** 두 쪽씩 나란히 */
++  spread: boolean;
++  /** 폭 맞춤(끄면 한 쪽이 화면에 다 들어온다) */
++  fitWidth: boolean;
++}
++export interface RowLayout { left: number; top: number; width: number; height: number; pages: ReaderPageBox[] }
++export interface ReaderPageBox { slot: number; page: number; left: number; top: number; width: number; height: number }
++export interface ReaderLayout { rows: RowLayout[]; width: number; height: number }
++
++export const READER_GAP = 18;
++const SPREAD_GAP = 4;
++const MIN_PAGE_WIDTH = 60;
++const STORAGE_KEY = 'hanji-reader-settings';
++export const DEFAULT_READER_SETTINGS: ReaderSettings = { direction: 'vertical', spread: false, fitWidth: false };
++
++export function parseReaderSettings(raw: string | null): ReaderSettings {
++  try {
++    const value = JSON.parse(raw ?? '{}') as Partial<ReaderSettings> | null;
++    return {
++      direction: value?.direction === 'horizontal' ? 'horizontal' : 'vertical',
++      spread: value?.spread === true,
++      fitWidth: value?.fitWidth === true,
++    };
++  } catch {
++    return { ...DEFAULT_READER_SETTINGS };
++  }
++}
++
++/** 저장소가 막힌 환경에서도 보기는 동작한다 — 고른 보기 방식만 기억하지 못한다. */
++export function loadReaderSettings(): ReaderSettings {
++  try { return parseReaderSettings(localStorage.getItem(STORAGE_KEY)); } catch { return { ...DEFAULT_READER_SETTINGS }; }
++}
++
++export function saveReaderSettings(settings: ReaderSettings): void {
++  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* 위와 같다 */ }
++}
++
++export function pagesPerRow(settings: ReaderSettings): number {
++  return settings.spread ? 2 : 1;
++}
++
++/** 쪽 크기와 화면 크기로 모든 줄의 자리를 정한다. */
++export function layoutReader(
++  order: readonly number[], sizes: readonly PageSize[], view: PageSize, settings: ReaderSettings,
++): ReaderLayout {
++  const perRow = pagesPerRow(settings);
++  const roomW = Math.max(MIN_PAGE_WIDTH, view.width - READER_GAP * 2 - SPREAD_GAP * (perRow - 1));
++  const roomH = Math.max(MIN_PAGE_WIDTH, view.height - READER_GAP * 2);
++  const vertical = settings.direction === 'vertical';
++  const rows: RowLayout[] = [];
++  let cursor = READER_GAP;
++  let cross = 0;
++  for (let i = 0; i < order.length; i += perRow) {
++    const slots = order.slice(i, i + perRow);
++    // 나란한 두 쪽은 같은 배율로 그려 크기가 다른 용지도 실제 비율을 지킨다
++    const totalW = slots.reduce((sum, page) => sum + sizes[page].width, 0) * (slots.length < perRow ? perRow : 1);
++    const maxH = Math.max(...slots.map(page => sizes[page].height));
++    const byWidth = roomW / totalW;
++    const scale = Math.max(settings.fitWidth ? byWidth : Math.min(byWidth, roomH / maxH), MIN_PAGE_WIDTH / totalW);
++    let x = 0;
++    const height = maxH * scale;
++    const pages = slots.map((page, k) => {
++      const width = sizes[page].width * scale;
++      const h = sizes[page].height * scale;
++      const box = { slot: i + k, page, left: x, top: (height - h) / 2, width, height: h };
++      x += width + SPREAD_GAP;
++      return box;
++    });
++    const width = x - SPREAD_GAP;
++    rows.push({ left: vertical ? 0 : cursor, top: vertical ? cursor : 0, width, height, pages });
++    cursor += (vertical ? height : width) + READER_GAP;
++    cross = Math.max(cross, vertical ? width : height);
++  }
++  const fullCross = Math.max(vertical ? view.width : view.height, cross + READER_GAP * 2);
++  for (const row of rows) {
++    if (vertical) row.left = (fullCross - row.width) / 2;
++    else row.top = (fullCross - row.height) / 2;
++  }
++  // 짧은 문서는 화면 가운데에 놓는다
++  const along = vertical ? view.height : view.width;
++  if (cursor < along) {
++    const shift = (along - cursor) / 2;
++    for (const row of rows) { if (vertical) row.top += shift; else row.left += shift; }
++    cursor = along;
++  }
++  return vertical ? { rows, width: fullCross, height: cursor } : { rows, width: cursor, height: fullCross };
++}
++
++/** 그 줄을 보여 줄 스크롤 위치. 화면보다 작으면 가운데, 크면 쪽 처음부터. */
++export function scrollOffsetForRow(layout: ReaderLayout, row: number, view: PageSize, settings: ReaderSettings): number {
++  const target = layout.rows[row];
++  if (!target) return 0;
++  const vertical = settings.direction === 'vertical';
++  const start = vertical ? target.top : target.left;
++  const size = vertical ? target.height : target.width;
++  const room = vertical ? view.height : view.width;
++  const total = vertical ? layout.height : layout.width;
++  const offset = start - Math.max(READER_GAP, (room - size) / 2);
++  return Math.max(0, Math.min(offset, total - room));
++}
++
++/** 화면 가운데에 가장 가까운 줄. 쪽이 많아도 이분 탐색이라 스크롤마다 불러도 된다. */
++export function rowAtOffset(layout: ReaderLayout, offset: number, room: number, settings: ReaderSettings): number {
++  const vertical = settings.direction === 'vertical';
++  const center = offset + room / 2;
++  let low = 0;
++  let high = layout.rows.length - 1;
++  while (low < high) {
++    const mid = (low + high) >> 1;
++    const row = layout.rows[mid];
++    const end = (vertical ? row.top + row.height : row.left + row.width) + READER_GAP / 2;
++    if (end < center) low = mid + 1; else high = mid;
++  }
++  return Math.max(0, low);
++}
++
++/** 화면에 걸친 줄과 앞뒤 한 줄. 이 줄만 실제로 그린다. */
++export function rowsToRender(layout: ReaderLayout, offset: number, room: number, settings: ReaderSettings): [number, number] {
++  const last = layout.rows.length - 1;
++  const first = rowAtOffset(layout, offset - room / 2, room, settings);
++  const end = rowAtOffset(layout, offset + room / 2, room, settings);
++  return [Math.max(0, first - 1), Math.min(last, end + 1)];
++}
++
++export type ReaderKeyAction = { kind: 'go'; slot: number } | { kind: 'read'; direction: 1 | -1 };
++
++/** 넘겨보기에서 쓰는 키. 여기 없는 키는 null — 부르는 쪽이 편집기로 흘러가지 않게 막는다. */
++export function readerKeyAction(
++  event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'>,
++  current: number, count: number, settings: ReaderSettings,
++): ReaderKeyAction | null {
++  if (event.altKey || event.ctrlKey || event.metaKey) return null;
++  const step = pagesPerRow(settings);
++  const base = current - (current % step);
++  const go = (slot: number): ReaderKeyAction => ({ kind: 'go', slot: Math.max(0, Math.min(count - 1, slot)) });
++  switch (event.key) {
++    case 'PageDown': case 'ArrowRight': return go(base + step > count - 1 ? base : base + step);
++    case 'PageUp': case 'ArrowLeft': return go(base - step);
++    case 'Home': return go(0);
++    case 'End': return go(count - 1 - ((count - 1) % step));
++    case ' ': return { kind: 'read', direction: event.shiftKey ? -1 : 1 };
++    default: return null;
++  }
++}
++
++/** 쪽 번호 칸에 적은 글. 숫자가 아니면 null, 범위를 넘으면 처음·끝으로 맞춘다. */
++export function parsePageNumber(text: string, count: number): number | null {
++  const digits = /^\s*(\d+)/u.exec(text)?.[1];
++  if (!digits || count < 1) return null;
++  return Math.max(1, Math.min(count, Number(digits))) - 1;
++}
+diff --git a/rhwp-studio/src/reader/reader-svg.ts b/rhwp-studio/src/reader/reader-svg.ts
+new file mode 100644
+index 0000000..8f3d865
+--- /dev/null
++++ b/rhwp-studio/src/reader/reader-svg.ts
+@@ -0,0 +1,34 @@
++/** OpenHWP: 엔진이 만든 쪽 SVG를 화면에 안전하게 올릴 수 있는 요소로 바꾼다. */
++
++const URL_REFERENCE = /url\((['"]?)#([^)'"]+)\1\)/gu;
++
++/** 여러 쪽을 한 화면에 함께 놓으면 id가 겹치므로 쪽마다 앞말을 붙인다. */
++export function namespaceReference(value: string, prefix: string, ids: ReadonlySet<string>): string {
++  if (value.startsWith('#') && ids.has(value.slice(1))) return `#${prefix}${value.slice(1)}`;
++  if (!value.includes('url(')) return value;
++  return value.replace(URL_REFERENCE, (whole, _quote: string, id: string) => (ids.has(id) ? `url(#${prefix}${id})` : whole));
++}
++
++export function createPageSvg(svg: string, prefix: string): SVGElement {
++  const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
++  const root = parsed.documentElement;
++  if (root.localName !== 'svg' || parsed.querySelector('parsererror')) throw new Error('쪽 그림을 읽지 못했습니다.');
++  // 문서에서 온 그림이므로 실행될 수 있는 것은 남기지 않는다
++  root.querySelectorAll('script, foreignObject').forEach(element => element.remove());
++  const elements = [root, ...Array.from(root.querySelectorAll('*'))];
++  const ids = new Set(elements.map(element => element.id).filter(Boolean));
++  for (const element of elements) {
++    for (const attribute of Array.from(element.attributes)) {
++      if (/^on/iu.test(attribute.name)) { element.removeAttribute(attribute.name); continue; }
++      if (ids.size === 0) continue;
++      const next = attribute.name === 'id'
++        ? prefix + attribute.value : namespaceReference(attribute.value, prefix, ids);
++      if (next !== attribute.value) attribute.value = next;
++    }
++  }
++  const page = document.importNode(root, true) as unknown as SVGElement;
++  page.removeAttribute('width');
++  page.removeAttribute('height');
++  page.setAttribute('aria-hidden', 'true');
++  return page;
++}
+diff --git a/rhwp-studio/src/reader/reader-view.ts b/rhwp-studio/src/reader/reader-view.ts
+new file mode 100644
+index 0000000..2aea678
+--- /dev/null
++++ b/rhwp-studio/src/reader/reader-view.ts
+@@ -0,0 +1,410 @@
++/**
++ * OpenHWP: 넘겨보기 — 파일을 열면 먼저 나오는 읽기 화면.
++ *
++ * 편집기는 뒤에 그대로 있고(문서·저장·되돌리기 상태 유지), 이 화면이 그 위를 덮는다.
++ * 쪽은 인쇄와 같은 SVG로 그려서 보이는 모습과 출력물이 같다.
++ * 화면 근처의 쪽만 그리고 멀어지면 버리므로 쪽이 많아도 메모리가 늘지 않는다.
++ */
++import { t } from '../i18n/index.ts';
++import { createPageSvg } from './reader-svg.ts';
++import {
++  layoutReader, loadReaderSettings, pagesPerRow, parsePageNumber, readerKeyAction, rowAtOffset, rowsToRender,
++  saveReaderSettings, scrollOffsetForRow,
++  type PageSize, type ReaderLayout, type ReaderSettings,
++} from './reader-model.ts';
++
++export interface ReaderSource {
++  fileName(): string;
++  /** 문서의 쪽 크기(px, 96dpi). 화면을 열 때마다 새로 읽는다. */
++  pageSizes(): PageSize[];
++  renderPage(page: number): string;
++  print(): void;
++  exportPdf(): void;
++  /** 수정 화면으로. `page`는 보고 있던 쪽, `moved`는 연 뒤로 쪽을 옮겼는지 */
++  edit(page: number, moved: boolean): void;
++  onChange(): void;
++}
++
++const NEAR_PAGES = 3;
++const CACHE_LIMIT = 12;
++const SETTLE_MS = 140;
++
++type ReaderState = 'closed' | 'opening' | 'open';
++
++export class ReaderView {
++  private state: ReaderState = 'closed';
++  private readonly root = document.createElement('section');
++  private readonly title = document.createElement('h2');
++  private readonly view = document.createElement('div');
++  private readonly content = document.createElement('div');
++  private readonly status = document.createElement('p');
++  private readonly number = document.createElement('input');
++  private readonly total = document.createElement('span');
++  private readonly buttons: Record<'vertical' | 'horizontal' | 'spread' | 'fit' | 'print' | 'pdf' | 'edit' | 'prev' | 'next', HTMLButtonElement>;
++  private readonly source: ReaderSource;
++  private settings: ReaderSettings = loadReaderSettings();
++  private sizes: PageSize[] = [];
++  private order: number[] = [];
++  private layout: ReaderLayout = { rows: [], width: 0, height: 0 };
++  private current = 0;
++  private opened = 0;
++  private settling: ReturnType<typeof setTimeout> | undefined;
++  private rendering: ReturnType<typeof setTimeout> | undefined;
++  private rows = new Map<number, HTMLElement>();
++  /** 최근에 그린 쪽 그림(오래된 것부터) */
++  private drawings = new Map<number, SVGElement>();
++
++  constructor(source: ReaderSource) {
++    this.source = source;
++    const button = (label: string, action: () => void) => {
++      const element = document.createElement('button');
++      element.type = 'button';
++      element.textContent = label;
++      element.addEventListener('click', () => { action(); if (this.state === 'open') this.view.focus({ preventScroll: true }); });
++      return element;
++    };
++    const set = (change: Partial<ReaderSettings>) => this.applySettings({ ...this.settings, ...change });
++    this.buttons = {
++      vertical: button(t('reader.vertical'), () => set({ direction: 'vertical' })),
++      horizontal: button(t('reader.horizontal'), () => set({ direction: 'horizontal' })),
++      spread: button(t('reader.spread'), () => set({ spread: !this.settings.spread })),
++      fit: button(t('reader.fitWidth'), () => set({ fitWidth: !this.settings.fitWidth })),
++      print: button(t('reader.print'), () => this.source.print()),
++      pdf: button(t('reader.pdf'), () => this.source.exportPdf()),
++      edit: button(t('reader.edit'), () => this.close()),
++      prev: button('◀', () => this.turn(-1)),
++      next: button('▶', () => this.turn(1)),
++    };
++    this.build();
++  }
++
++  get isActive(): boolean { return this.state !== 'closed'; }
++  get currentPage(): number { return this.order[this.current] ?? 0; }
++
++  /** 문서를 불러오는 동안 편집 화면 대신 보여 준다. */
++  showOpening(): void {
++    this.enter('opening');
++    this.title.textContent = '';
++    this.content.replaceChildren();
++    this.status.hidden = false;
++    this.status.textContent = t('reader.opening');
++    this.syncControls();
++  }
++
++  /** 지금 문서를 넘겨보기로 연다. 이미 열려 있으면 바뀐 문서로 다시 그린다. */
++  open(page = this.state === 'open' ? this.currentPage : 0): void {
++    const sizes = this.source.pageSizes();
++    if (sizes.length === 0) { this.dismiss(); return; }
++    this.clearPages();
++    this.sizes = sizes;
++    this.order = sizes.map((_, index) => index);
++    this.current = this.opened = Math.max(0, Math.min(sizes.length - 1, page));
++    this.title.textContent = this.source.fileName();
++    this.status.hidden = true;
++    this.enter('open');
++    this.relayout();
++    this.view.focus({ preventScroll: true });
++    this.source.onChange();
++  }
++
++  /** 수정 화면으로 간다. */
++  close(): void {
++    if (this.state !== 'open') return;
++    const page = this.currentPage;
++    const moved = this.current !== this.opened;
++    this.dismiss();
++    this.source.edit(page, moved);
++  }
++
++  /** 문서를 열지 못했을 때처럼 쪽 이동 없이 화면만 걷는다. */
++  dismiss(): void {
++    if (this.state === 'closed') return;
++    this.state = 'closed';
++    clearTimeout(this.settling);
++    clearTimeout(this.rendering);
++    window.removeEventListener('keydown', this.onKeyDown, true);
++    this.root.remove();
++    delete document.documentElement.dataset.reader;
++    this.setEditorInputInert(false);
++    this.clearPages();
++    this.source.onChange();
++  }
++
++  private enter(state: 'opening' | 'open'): void {
++    if (this.state === 'closed') {
++      document.body.append(this.root);
++      window.addEventListener('keydown', this.onKeyDown, true);
++    }
++    this.state = state;
++    // 뒤에 있는 편집 화면은 이 표시로 숨긴다(styles/reader.css). 크기는 그대로라 되돌아가도 다시 배치하지 않는다.
++    document.documentElement.dataset.reader = state;
++    this.setEditorInputInert(true);
++  }
++
++  /** 편집 입력칸은 편집 화면 바깥(body)에 있어서 따로 막아야 글자가 문서로 들어가지 않는다. */
++  private setEditorInputInert(inert: boolean): void {
++    document.querySelectorAll<HTMLElement>('[data-rhwp-editor-input]').forEach(input => {
++      if (inert) input.blur();
++      input.inert = inert;
++    });
++  }
++
++  private build(): void {
++    const group = (label: string, ...children: HTMLElement[]) => {
++      const element = document.createElement('div');
++      element.className = 'reader-group';
++      element.setAttribute('role', 'group');
++      element.setAttribute('aria-label', label);
++      element.append(...children);
++      return element;
++    };
++    this.root.id = 'reader';
++    this.root.setAttribute('aria-label', t('reader.label'));
++    const { vertical, horizontal, spread, fit, print, pdf, edit, prev, next } = this.buttons;
++    edit.classList.add('reader-primary');
++    prev.setAttribute('aria-label', t('reader.prev'));
++    next.setAttribute('aria-label', t('reader.next'));
++    const direction = document.createElement('span');
++    direction.textContent = t('reader.direction');
++    const header = document.createElement('header');
++    header.append(this.title, group(t('reader.direction'), direction, vertical, horizontal),
++      group(t('reader.layout'), spread, fit), group(t('reader.output'), print, pdf), edit);
++
++    this.view.className = 'reader-view';
++    this.view.tabIndex = 0;
++    this.view.setAttribute('role', 'region');
++    this.view.setAttribute('aria-label', t('reader.pages'));
++    this.content.className = 'reader-content';
++    this.status.className = 'reader-status';
++    this.status.setAttribute('role', 'status');
++    this.view.append(this.content);
++    this.view.addEventListener('scroll', this.onScroll, { passive: true });
++    // 사용자가 직접 굴리면 넘기는 중이라도 바로 그 자리를 따른다
++    this.view.addEventListener('wheel', () => { this.settling = void clearTimeout(this.settling); }, { passive: true });
++
++    this.number.type = 'text';
++    this.number.inputMode = 'numeric';
++    this.number.setAttribute('aria-label', t('reader.pageNumber'));
++    this.number.addEventListener('focus', () => this.number.select());
++    this.number.addEventListener('blur', () => this.syncControls());
++    const hint = document.createElement('p');
++    hint.textContent = t('reader.hint');
++    const footer = document.createElement('footer');
++    footer.append(prev, this.number, this.total, next, hint);
++    this.root.append(header, this.view, this.status, footer);
++    new ResizeObserver(() => { if (this.state === 'open') this.relayout(); }).observe(this.view);
++  }
++
++  private applySettings(settings: ReaderSettings): void {
++    this.settings = settings;
++    saveReaderSettings(settings);
++    if (this.state === 'open') this.relayout();
++  }
++
++  private viewport(): PageSize {
++    return { width: this.view.clientWidth, height: this.view.clientHeight };
++  }
++
++  private relayout(): void {
++    this.layout = layoutReader(this.order, this.sizes, this.viewport(), this.settings);
++    this.rows.forEach(row => row.remove());
++    this.rows.clear();
++    this.content.style.width = `${this.layout.width}px`;
++    this.content.style.height = `${this.layout.height}px`;
++    this.go(this.current, false);
++    this.draw();
++  }
++
++  private turn(direction: 1 | -1): void {
++    const action = readerKeyAction(
++      { key: direction > 0 ? 'PageDown' : 'PageUp', shiftKey: false, altKey: false, ctrlKey: false, metaKey: false },
++      this.current, this.order.length, this.settings,
++    );
++    if (action?.kind === 'go') this.go(action.slot);
++  }
++
++  private go(slot: number, smooth = true): void {
++    const near = Math.abs(slot - this.current) <= NEAR_PAGES;
++    this.current = slot;
++    const row = Math.floor(slot / pagesPerRow(this.settings));
++    const offset = scrollOffsetForRow(this.layout, row, this.viewport(), this.settings);
++    const vertical = this.settings.direction === 'vertical';
++    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden;
++    this.settle();
++    this.view.scrollTo({
++      ...(vertical ? { top: offset, left: this.centered(this.layout.width, this.view.clientWidth) }
++        : { left: offset, top: this.centered(this.layout.height, this.view.clientHeight) }),
++      behavior: smooth && near && !calm ? 'smooth' : 'instant',
++    });
++    this.syncControls();
++    this.scheduleDraw();
++  }
++
++  private centered(size: number, room: number): number { return Math.max(0, (size - room) / 2); }
++
++  /** 넘기는 동안의 스크롤은 쪽 번호를 바꾸지 않는다. 멈추고 조금 지나면 풀린다. */
++  private settle(): void {
++    clearTimeout(this.settling);
++    this.settling = setTimeout(() => { this.settling = undefined; }, SETTLE_MS * 2);
++  }
++
++  private onScroll = (): void => {
++    if (this.state !== 'open') return;
++    this.scheduleDraw();
++    if (this.settling !== undefined) { this.settle(); return; }
++    // 여러 쪽이 한 화면에 보이면 양 끝 쪽은 가운데에 올 수 없으므로, 끝까지 굴린 때를 따로 본다
++    const offset = this.offset();
++    const end = (this.settings.direction === 'vertical' ? this.layout.height : this.layout.width) - this.room();
++    const row = offset <= 1 ? 0 : offset >= end - 1 ? this.layout.rows.length - 1
++      : rowAtOffset(this.layout, offset, this.room(), this.settings);
++    const slot = row * pagesPerRow(this.settings);
++    if (slot !== this.current - (this.current % pagesPerRow(this.settings))) {
++      this.current = slot;
++      this.syncControls();
++    }
++  };
++
++  private offset(): number { return this.settings.direction === 'vertical' ? this.view.scrollTop : this.view.scrollLeft; }
++  private room(): number { return this.settings.direction === 'vertical' ? this.view.clientHeight : this.view.clientWidth; }
++
++  /** 숨은 창에서는 requestAnimationFrame이 돌지 않아 타이머를 쓴다. */
++  private scheduleDraw(): void {
++    this.rendering ??= setTimeout(() => { this.rendering = undefined; if (this.state === 'open') this.draw(); }, 0);
++  }
++
++  /** 가까운 줄의 자리를 만들고, 보고 있는 쪽부터 한 번에 한 쪽씩 그린다. */
++  private draw(): void {
++    const [first, last] = rowsToRender(this.layout, this.offset(), this.room(), this.settings);
++    for (const [index, row] of this.rows) {
++      if (index < first || index > last) { row.remove(); this.rows.delete(index); }
++    }
++    const waiting: { page: number; box: HTMLElement; distance: number }[] = [];
++    const currentRow = Math.floor(this.current / pagesPerRow(this.settings));
++    for (let index = first; index <= last; index++) {
++      const row = this.rows.get(index) ?? this.addRow(index);
++      for (const box of Array.from(row.children) as HTMLElement[]) {
++        if (box.firstElementChild) continue;
++        const page = Number(box.dataset.page);
++        const drawing = this.drawings.get(page);
++        if (drawing) { this.remember(page, drawing); box.append(drawing); } else {
++          waiting.push({ page, box, distance: Math.abs(index - currentRow) });
++        }
++      }
++    }
++    if (waiting.length === 0) return;
++    waiting.sort((a, b) => a.distance - b.distance);
++    this.drawPage(waiting[0].page, waiting[0].box);
++    if (waiting.length > 1) this.scheduleDraw();
++  }
++
++  private addRow(index: number): HTMLElement {
++    const { left, top, width, height, pages } = this.layout.rows[index];
++    const row = document.createElement('div');
++    row.className = 'reader-row';
++    Object.assign(row.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
++    for (const page of pages) {
++      const box = document.createElement('div');
++      box.className = 'reader-page';
++      box.dataset.page = String(page.page);
++      box.setAttribute('role', 'img');
++      box.setAttribute('aria-label', t('reader.pageLabel', { n: page.slot + 1 }));
++      Object.assign(box.style, { left: `${page.left}px`, top: `${page.top}px`, width: `${page.width}px`, height: `${page.height}px` });
++      row.append(box);
++    }
++    this.rows.set(index, row);
++    this.content.append(row);
++    return row;
++  }
++
++  private drawPage(page: number, box: HTMLElement): void {
++    try {
++      const drawing = createPageSvg(this.source.renderPage(page), `reader-${page}-`);
++      this.remember(page, drawing);
++      box.append(drawing);
++    } catch (error) {
++      console.error('[reader] 쪽을 그리지 못했습니다', page + 1, error);
++      const message = document.createElement('p');
++      message.textContent = t('reader.pageFailed', { n: page + 1 });
++      box.append(message);
++    }
++  }
++
++  private remember(page: number, drawing: SVGElement): void {
++    this.drawings.delete(page);
++    this.drawings.set(page, drawing);
++    for (const [old, element] of this.drawings) {
++      if (this.drawings.size <= CACHE_LIMIT) break;
++      if (!element.isConnected) this.drawings.delete(old);
++    }
++  }
++
++  private clearPages(): void {
++    this.rows.clear();
++    this.drawings.clear();
++    this.content.replaceChildren();
++  }
++
++  private syncControls(): void {
++    const open = this.state === 'open';
++    const { vertical, horizontal, spread, fit, prev, next } = this.buttons;
++    const press = (button: HTMLButtonElement, on: boolean) => button.setAttribute('aria-pressed', String(on));
++    press(vertical, this.settings.direction === 'vertical');
++    press(horizontal, this.settings.direction === 'horizontal');
++    press(spread, this.settings.spread);
++    press(fit, this.settings.fitWidth);
++    for (const button of Object.values(this.buttons)) button.disabled = !open;
++    this.number.disabled = !open;
++    const count = open ? this.order.length : 0;
++    this.number.value = open ? String(this.current + 1) : '';
++    this.total.textContent = open ? t('reader.total', { n: count }) : '';
++    if (!open) return;
++    const step = pagesPerRow(this.settings);
++    prev.disabled = this.current < step;
++    next.disabled = this.current - (this.current % step) + step >= count;
++  }
++
++  /** 폭 맞춤처럼 쪽이 화면보다 클 때, 남은 부분을 다 읽고 나서 다음 쪽으로 넘어간다. */
++  private readOn(direction: 1 | -1): void {
++    const row = this.layout.rows[Math.floor(this.current / pagesPerRow(this.settings))];
++    const top = this.view.scrollTop;
++    const room = this.view.clientHeight;
++    const vertical = this.settings.direction === 'vertical';
++    const rest = direction > 0 ? row.top + row.height - (top + room) : top - row.top;
++    if (rest > 4) {
++      this.view.scrollTo({ top: top + direction * Math.min(rest + 18, room * 0.9), behavior: 'instant' });
++      return;
++    }
++    const before = this.current;
++    this.turn(direction);
++    if (direction < 0 && this.current !== before && vertical) {
++      const previous = this.layout.rows[Math.floor(this.current / pagesPerRow(this.settings))];
++      if (previous.height > room) this.view.scrollTo({ top: previous.top + previous.height + 18 - room, behavior: 'instant' });
++    }
++  }
++
++  private onKeyDown = (event: KeyboardEvent): void => {
++    // 암호·글꼴 안내 같은 대화상자가 떠 있으면 키는 그쪽 것이다
++    if (document.querySelector('.modal-overlay')) return;
++    // 뒤에 숨은 편집기의 단축키(되돌리기·지우기 등)가 보이지 않게 실행되지 않도록 여기서 끊는다
++    event.stopImmediatePropagation();
++    if (this.state !== 'open') return;
++    if (event.target === this.number) {
++      if (event.key === 'Enter') {
++        event.preventDefault();
++        const slot = parsePageNumber(this.number.value, this.order.length);
++        if (slot !== null) this.go(slot);
++        this.view.focus({ preventScroll: true });
++        this.syncControls();
++        return;
++      }
++      if (event.key === 'Escape') { this.view.focus({ preventScroll: true }); return; }
++      if (event.key !== 'PageDown' && event.key !== 'PageUp') return;
++    }
++    // 단추 위의 스페이스는 그 단추를 누르는 키다
++    if (event.key === ' ' && event.target instanceof HTMLButtonElement) return;
++    const action = readerKeyAction(event, this.current, this.order.length, this.settings);
++    if (!action) return;
++    event.preventDefault();
++    if (action.kind === 'go') this.go(action.slot); else this.readOn(action.direction);
++  };
++}
+diff --git a/rhwp-studio/src/style.css b/rhwp-studio/src/style.css
+index 9473728..6f8ecd1 100644
+--- a/rhwp-studio/src/style.css
++++ b/rhwp-studio/src/style.css
+@@ -30,6 +30,7 @@
+ @import './styles/theme-flat.css';
+ @import './styles/theme-oldschool.css';
+ @import './styles/skin-onboarding.css';
++@import './styles/reader.css';
+ 
+ /* ── 브리지 창 제어 (chrome-v1) ──────────────────────────────
+    표시만 끈다. 커맨드 레지스트리와 단축키는 그대로 살아 있어 외부 JS 제어가 계속 동작한다. */
+diff --git a/rhwp-studio/src/styles/reader.css b/rhwp-studio/src/styles/reader.css
+new file mode 100644
+index 0000000..dd53045
+--- /dev/null
++++ b/rhwp-studio/src/styles/reader.css
+@@ -0,0 +1,50 @@
++/* OpenHWP: 넘겨보기(읽기 화면). 편집 화면은 크기를 유지한 채 숨긴다. */
++:root[data-reader] #studio-root { visibility: hidden; }
++:root[data-reader] body { background: var(--doc-workspace); }
++
++#reader {
++  position: fixed;
++  inset: 0;
++  z-index: 100;
++  display: flex;
++  flex-direction: column;
++  background: var(--ui-surface);
++  color: var(--ui-text);
++  font: 14px/1.4 -apple-system, "Apple SD Gothic Neo", sans-serif;
++  user-select: none;
++  -webkit-user-select: none;
++}
++#reader button,
++#reader input { font: inherit; color: inherit; border-radius: 6px; min-height: 30px; }
++#reader button { border: 0; padding: 0 10px; background: none; white-space: nowrap; cursor: pointer; }
++#reader button:hover:not(:disabled) { background: var(--ui-hover); }
++#reader button:disabled { opacity: 0.4; cursor: default; }
++#reader button[aria-pressed="true"] { background: var(--ui-selected); font-weight: 600; }
++#reader button.reader-primary { background: var(--ui-menu-open); color: var(--ui-text-on-accent); font-weight: 600; padding: 0 16px; }
++#reader button.reader-primary:hover:not(:disabled) { background: var(--ui-menu-open); filter: brightness(1.12); }
++#reader :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
++
++#reader header,
++#reader footer { display: flex; align-items: center; gap: 4px 14px; padding: 6px 12px; }
++#reader header { flex-wrap: wrap; border-bottom: 1px solid var(--ui-border-light); }
++#reader footer { gap: 6px; padding: 4px 12px; border-top: 1px solid var(--ui-border-light); font-variant-numeric: tabular-nums; }
++#reader h2 { flex: 1 1 160px; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++#reader .reader-group { display: flex; align-items: center; gap: 2px; }
++#reader .reader-group > span { padding: 0 4px; color: var(--ui-text-muted); font-size: 13px; }
++#reader footer input { width: 58px; border: 1px solid var(--ui-border-light); background: var(--ui-surface); text-align: right; padding: 0 6px; }
++#reader footer p { margin: 0 0 0 auto; min-width: 0; color: var(--ui-text-muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++
++/* 넘겨보기의 초점은 늘 문서에 있으므로 테두리로 다시 알리지 않는다 */
++#reader .reader-view:focus-visible { outline: none; }
++#reader .reader-view { flex: 1; min-height: 0; overflow: auto; position: relative; background: var(--doc-workspace); }
++#reader .reader-content { position: relative; }
++#reader .reader-row,
++#reader .reader-page { position: absolute; }
++#reader .reader-page { background: #fff; color: #333; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3); overflow: hidden; }
++#reader .reader-page > svg { display: block; width: 100%; height: 100%; }
++#reader .reader-page > p { margin: 40% 16px; text-align: center; }
++#reader .reader-status { position: absolute; top: 50%; left: 0; right: 0; margin: 0; text-align: center; color: var(--ui-text-secondary); pointer-events: none; }
++
++@media (max-width: 860px) {
++  #reader footer p { display: none; }
++}
+diff --git a/rhwp-studio/tests/desktop-host.test.ts b/rhwp-studio/tests/desktop-host.test.ts
+index ff3bf60..d2c180e 100644
+--- a/rhwp-studio/tests/desktop-host.test.ts
++++ b/rhwp-studio/tests/desktop-host.test.ts
+@@ -70,6 +70,20 @@ function createHost() {
+   };
+ }
+ 
++test('OpenHWP: reader switches between the reading and editing views', async () => {
++  const app = createHost();
++  assert.equal((await app.send('reader', { open: true })).ok, false); // 넘겨보기가 없는 편집기
++  const calls: boolean[] = [];
++  (app.host as unknown as { editor: DesktopEditor }).editor.setReader = open => { calls.push(open); };
++  assert.equal((await app.send('reader', { open: true })).ok, true);
++  assert.equal((await app.send('reader', { open: 'yes' })).ok, false);
++  assert.equal((await app.send('export', { format: 'hwp' })).ok, true);
++  assert.equal((await app.send('reader', { open: false })).ok, false); // 저장 전송 중에는 거절
++  assert.equal((await app.send('release')).ok, true);
++  assert.equal((await app.send('reader', { open: false })).ok, true);
++  assert.deepEqual(calls, [true, false]);
++});
++
+ test('native open checks chunk order and the revision both before and during parsing', async () => {
+   const app = createHost();
+   const file = { fileName: '한글.hwp', byteLength: documentBytes.length, documentEpoch: 3, changeSeq: 2 };
+diff --git a/rhwp-studio/tests/reader-model.test.ts b/rhwp-studio/tests/reader-model.test.ts
+new file mode 100644
+index 0000000..fe2f215
+--- /dev/null
++++ b/rhwp-studio/tests/reader-model.test.ts
+@@ -0,0 +1,103 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import {
++  DEFAULT_READER_SETTINGS, layoutReader, parsePageNumber, parseReaderSettings, readerKeyAction, rowAtOffset, rowsToRender,
++  scrollOffsetForRow, type ReaderSettings,
++} from '../src/reader/reader-model.ts';
++import { namespaceReference } from '../src/reader/reader-svg.ts';
++
++const A4 = { width: 794, height: 1123 };
++const LANDSCAPE = { width: 1123, height: 794 };
++const VIEW = { width: 1200, height: 800 };
++const settings = (change: Partial<ReaderSettings> = {}): ReaderSettings => ({ ...DEFAULT_READER_SETTINGS, ...change });
++const pages = (count: number) => Array.from({ length: count }, (_, index) => index);
++const key = (name: string, change = {}) =>
++  ({ key: name, shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, ...change });
++
++test('넘겨보기: 저장된 보기 방식은 아는 값만 받는다', () => {
++  assert.deepEqual(parseReaderSettings(null), DEFAULT_READER_SETTINGS);
++  assert.deepEqual(parseReaderSettings('깨진 값'), DEFAULT_READER_SETTINGS);
++  assert.deepEqual(parseReaderSettings('null'), DEFAULT_READER_SETTINGS);
++  assert.deepEqual(parseReaderSettings('{"direction":"horizontal","spread":1,"fitWidth":true}'),
++    { direction: 'horizontal', spread: false, fitWidth: true });
++});
++
++test('넘겨보기: 기본은 한 쪽이 화면에 다 들어오고 비율을 지킨다', () => {
++  const layout = layoutReader(pages(3), pages(3).map(() => A4), VIEW, settings());
++  for (const row of layout.rows) {
++    assert.ok(row.height <= VIEW.height - 36 + 0.01);
++    assert.ok(Math.abs(row.width / row.height - A4.width / A4.height) < 1e-9);
++    assert.ok(Math.abs(row.left + row.width / 2 - layout.width / 2) < 1e-6);
++  }
++  assert.ok(layout.rows[1].top > layout.rows[0].top + layout.rows[0].height);
++});
++
++test('넘겨보기: 폭 맞춤은 화면 폭을 채우고, 가로 넘기기는 옆으로 늘어선다', () => {
++  const wide = layoutReader(pages(2), [A4, LANDSCAPE], VIEW, settings({ fitWidth: true }));
++  assert.ok(wide.rows.every(row => Math.abs(row.width - (VIEW.width - 36)) < 1e-6));
++  const side = layoutReader(pages(3), pages(3).map(() => A4), VIEW, settings({ direction: 'horizontal' }));
++  assert.ok(side.rows[2].left > side.rows[1].left && side.rows[1].top === side.rows[0].top);
++  assert.equal(side.height, VIEW.height);
++});
++
++test('넘겨보기: 두 쪽 보기에서 남은 한 쪽도 같은 크기로 그린다', () => {
++  const layout = layoutReader(pages(3), pages(3).map(() => A4), VIEW, settings({ spread: true }));
++  assert.equal(layout.rows.length, 2);
++  assert.deepEqual(layout.rows[0].pages.map(page => page.slot), [0, 1]);
++  assert.equal(layout.rows[1].pages.length, 1);
++  assert.ok(Math.abs(layout.rows[1].pages[0].width - layout.rows[0].pages[0].width) < 3);
++});
++
++test('넘겨보기: 모든 쪽에서 이동한 자리와 화면 가운데 쪽이 같다', () => {
++  for (const direction of ['vertical', 'horizontal'] as const) {
++    for (const spread of [false, true]) {
++      const options = settings({ direction, spread });
++      const sizes = pages(120).map(index => (index % 7 === 3 ? LANDSCAPE : A4));
++      const layout = layoutReader(pages(120), sizes, VIEW, options);
++      const room = direction === 'vertical' ? VIEW.height : VIEW.width;
++      // 가로로 넘길 때는 한 화면에 여러 쪽이 보여 양 끝 쪽은 가운데에 올 수 없다
++      const edge = direction === 'vertical' ? 0 : 2;
++      for (let row = edge; row < layout.rows.length - edge; row++) {
++        const offset = scrollOffsetForRow(layout, row, VIEW, options);
++        assert.equal(rowAtOffset(layout, offset, room, options), row);
++        const [first, last] = rowsToRender(layout, offset, room, options);
++        assert.ok(first <= row && row <= last && last - first < 8);
++      }
++    }
++  }
++});
++
++test('넘겨보기: 키로 쪽을 넘기고 처음과 끝에서 멈춘다', () => {
++  const go = (name: string, current: number, options = settings(), count = 5) => {
++    const action = readerKeyAction(key(name), current, count, options);
++    return action?.kind === 'go' ? action.slot : null;
++  };
++  assert.equal(go('PageDown', 0), 1);
++  assert.equal(go('PageDown', 4), 4);
++  assert.equal(go('PageUp', 0), 0);
++  assert.equal(go('End', 0), 4);
++  assert.equal(go('Home', 4), 0);
++  const spread = settings({ spread: true });
++  assert.equal(go('PageDown', 1, spread), 2);
++  assert.equal(go('PageDown', 4, spread), 4);
++  assert.equal(go('End', 0, spread, 6), 4);
++  assert.deepEqual(readerKeyAction(key(' ', { shiftKey: true }), 2, 5, settings()), { kind: 'read', direction: -1 });
++  assert.equal(readerKeyAction(key('PageDown', { ctrlKey: true }), 0, 5, settings()), null);
++  assert.equal(readerKeyAction(key('a'), 0, 5, settings()), null);
++});
++
++test('넘겨보기: 쪽 번호 칸은 범위를 넘으면 끝으로 맞추고 글자는 무시한다', () => {
++  assert.equal(parsePageNumber('3', 5), 2);
++  assert.equal(parsePageNumber(' 99 ', 5), 4);
++  assert.equal(parsePageNumber('0', 5), 0);
++  assert.equal(parsePageNumber('셋', 5), null);
++  assert.equal(parsePageNumber('', 5), null);
++});
++
++test('넘겨보기: 쪽 그림의 id 참조에만 앞말을 붙인다', () => {
++  const ids = new Set(['clip1']);
++  assert.equal(namespaceReference('url(#clip1)', 'p2-', ids), 'url(#p2-clip1)');
++  assert.equal(namespaceReference('fill:url("#clip1");a:url(#other)', 'p2-', ids), 'fill:url(#p2-clip1);a:url(#other)');
++  assert.equal(namespaceReference('#clip1', 'p2-', ids), '#p2-clip1');
++  assert.equal(namespaceReference('#ffffff', 'p2-', ids), '#ffffff');
++});

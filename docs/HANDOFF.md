@@ -37,6 +37,9 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 | `web/patches/0016-…` | 사용자 지정(2026-12-16): ⌥+방향키 = 고른 셀만(이웃 셀이 받음), ⌥⇧+방향키 = 칸·줄 전체(이웃 칸·줄이 받음, 0015의 한컴 Alt 동작). ⌘+방향키·Shift+방향키는 그대로 |
 | `web/patches/0018-…` | 표 메뉴 채우기: 표 나누기·표 붙이기, 계산식…, 쉬운 계산식 6종(가로/세로 합계·평균·곱, Ctrl+Shift+H/V/J/B/K/N 과 같은 동작) |
 | `web/patches/0040-…` | 문서를 열 때 '로컬 글꼴 감지' 창을 띄우지 않고 바로 감지(기본). 도구 > 환경 설정 > 글꼴 > 로컬 글꼴에서 바로 감지·묻기·대체 글꼴 중 선택 |
+| `web/patches/0050-…` | 넘겨보기(읽기 화면, 다큐웍스식 보기 1단계): 있는 파일은 넘겨보기로, 새 문서는 수정 화면으로 연다. 쪽 그림은 인쇄와 같은 SVG(`src/reader/`), 가까운 쪽만 그린다. 앱은 문서 시작 전에 `<html data-reader="opening">` 을 찍고(StudioBridge) 요청 `reader {open}` 으로 바꾼다(보기 메뉴 ⌥⌘E). |
+| `web/tools/reader-check.mjs` | 넘겨보기 브라우저 점검 25항목(`web/build.sh` 뒤 `node web/tools/reader-check.mjs [스크린샷 폴더]`) |
+| `app/tools/reader-check.sh` | 개발용 빌드로 넘겨보기 점검 8항목(숨긴 채·점검 전용 저장소) |
 | `web/tools/table-tools-check.mjs` | 0013·0014·0018 기능 브라우저 점검 24항목(되돌리기·hwp 다시 열기 포함) |
 | `web/tools/table-resize-check.mjs` | 나눈 셀·합친 셀 표에서 셀 하나 크기 조절 무작위 점검 + 되돌리기(실행법은 hancom-keys-check 와 같음) |
 | `web/tools/table-full-check.mjs` | 표 기능 전체 점검 45항목(만들기·이동/입력·높이·셀 블록·크기·줄/칸·합치기/나누기·표 나누기/붙이기·캡션·지우기·속성 창·계산·연속 되돌리기·hwp/hwpx 저장 후 다시 열기). 점검 브라우저는 `--disable-frame-rate-limit` 필수(없으면 이 Mac 에서 화면 갱신이 멈춰 셀 주소 점검 등이 실패) |

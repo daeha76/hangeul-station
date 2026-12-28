@@ -24,6 +24,8 @@ struct StudioState {
     var canNativeSave: Bool
     var documentEpoch: Int
     var changeSeq: Int
+    /// 넘겨보기(읽기 화면)인지
+    var reader: Bool
 
     init?(_ value: Any?) {
         guard let v = value as? [String: Any],
@@ -32,6 +34,7 @@ struct StudioState {
         canNativeSave = v["canNativeSave"] as? Bool ?? true
         documentEpoch = epoch
         changeSeq = seq
+        reader = v["reader"] as? Bool ?? false
     }
 }
 
@@ -64,6 +67,10 @@ final class StudioBridge: NSObject, WKScriptMessageHandler {
       });
     })();
     """
+
+    /// 파일을 연 창은 편집 화면 대신 넘겨보기로 시작한다(에디터의 reader/reader-view.ts가 이 표시를 읽는다).
+    /// 문서 맨 앞에서 찍어 편집 화면이 잠깐 보였다 바뀌는 깜빡임을 막는다.
+    static let startInReaderScript = "document.documentElement.dataset.reader = 'opening';"
 
     weak var webView: WKWebView?
     var onStateChange: ((StudioState) -> Void)?
