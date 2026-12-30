@@ -27,15 +27,15 @@ Windows 한글이나 유료 서비스 없이, 맥에서 바로 HWP 문서를 열
 
 ## 설치
 
-[Releases](https://github.com/daeha76/hangeul-station/releases/latest)에서 서명·공증된 `HangeulStation-<버전>.dmg`를 받아 열고, 한글스테이션를 응용 프로그램 폴더로 끌어다 놓으면 돼요(macOS 14 이상).
+[Releases](https://github.com/daeha76/hangeul-station/releases/latest)에서 서명·공증된 `HangeulStation-<버전>.dmg`를 받아 열고, 한글스테이션을 응용 프로그램 폴더로 끌어다 놓으면 돼요(macOS 14 이상).
 Mac App Store 배포는 심사 중이고, Homebrew 설치는 준비 중이에요. [소스에서 빌드](#소스에서-빌드)해서 실행할 수도 있어요.
 
 ## 어떻게 만들어졌나요
 
-한글스테이션는 오픈소스 HWP 엔진 **[rhwp](https://github.com/edwardkim/rhwp)**(MIT, Edward Kim)를 **활용**해서 만든 독립 프로젝트예요.
+한글스테이션은 오픈소스 HWP 엔진 **[rhwp](https://github.com/edwardkim/rhwp)**(MIT, Edward Kim)를 **활용**해서 만든 독립 프로젝트예요.
 
 - rhwp 저장소를 포크하거나 고쳐 올리지 않아요. 정해진 버전(v0.9.2)을 받아 와서, 맥 앱에 필요한 부분만 패치(`web/patches/`)로 얹어 빌드해요.
-- 문서 읽기·쓰기·조판은 rhwp가, 맥 앱 껍데기·저장 검증·한컴 단축키·Quick Look은 한글스테이션가 맡아요.
+- 문서 읽기·쓰기·조판은 rhwp가, 맥 앱 껍데기·저장 검증·한컴 단축키·Quick Look은 한글스테이션이 맡아요.
 - 엔진 자체의 버그는 가능하면 rhwp에도 알리고 있어요. 좋은 엔진을 공개해 주신 rhwp 기여자분들께 감사드려요.
 
 자세한 고지는 [NOTICE.md](NOTICE.md)에 있어요.
@@ -92,7 +92,7 @@ AI가 함께 쓴 커밋에는 `Co-Authored-By` 줄이 붙어 있어요. 모든 �
 
 ## 프로젝트 운영
 
-한글스테이션는 [@daeha76](https://github.com/daeha76)이 관리해요. 로드맵과 병합 결정은 메인테이너가 하고,
+한글스테이션은 [@daeha76](https://github.com/daeha76)이 관리해요. 로드맵과 병합 결정은 메인테이너가 하고,
 기여자 의견을 듣고 이슈에서 공개적으로 논의해요.
 
 "한글스테이션" 이름과 로고는 이 프로젝트를 가리킬 때 써 주세요. 포크해서 따로 배포할 때는 사용자가
@@ -101,7 +101,7 @@ AI가 함께 쓴 커밋에는 `Co-Authored-By` 줄이 붙어 있어요. 모든 �
 ## 상표
 
 "한글", "한컴", "HWP", "HWPX"는 주식회사 한글과컴퓨터의 등록 상표예요.
-한글스테이션는 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않는 독립 프로젝트예요.
+한글스테이션은 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않는 독립 프로젝트예요.
 
 ## 라이선스
 
