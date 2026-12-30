@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
-<!-- 직접 배포판(DMG, HanjiDirect) 권한: OpenHWP.entitlements와 같고, Sparkle 자동 업데이트 설치 통로만 더한다.
+<!-- 직접 배포판(DMG, HantaraeDirect) 권한: OpenHWP.entitlements와 같고, Sparkle 자동 업데이트 설치 통로만 더한다.
      OpenHWP.entitlements를 고치면 여기도 같이 고친다.
      앱스토어·직접 배포(DMG) 모두 같은 샌드박스 앱. 문서는 사용자가 고른 파일(열기·저장 대화상자, Finder에서 열기)만
      읽고 쓴다. 원본 백업(plan D3)은 원본 옆이 아니라 앱 전용 폴더에 둔다(OrigBackup.swift).

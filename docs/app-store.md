@@ -7,7 +7,7 @@ App Store Connect에 넣을 값을 모아 둔 곳이에요. 바뀌면 여기부�
 | 항목 | 값 |
 |---|---|
 | 플랫폼 | macOS |
-| 이름 | 한지 (영문 Hanji). 스토어 이름은 App Store Connect 등록 이름을 따름 |
+| 이름 | 한타래 (영문 Hantarae). 스토어 이름은 App Store Connect 등록 이름을 따름 |
 | 기본 언어 | 한국어 |
 | 번들 ID | `dev.openhwp.OpenHWP` |
 | SKU | `openhwp-mac` |
@@ -23,15 +23,15 @@ App Store Connect에 넣을 값을 모아 둔 곳이에요. 바뀌면 여기부�
 | 연령 등급 | 4+ (설문 모두 "없음") |
 | 가격 | 무료 |
 | 저작권 | © 2026 대하 (daeha76) |
-| 개인정보 처리방침 URL | https://github.com/daeha76/hanji/blob/main/docs/privacy.md |
-| 지원 URL | https://github.com/daeha76/hanji/issues |
-| 마케팅 URL | https://github.com/daeha76/hanji |
+| 개인정보 처리방침 URL | https://github.com/daeha76/hantarae/blob/main/docs/privacy.md |
+| 지원 URL | https://github.com/daeha76/hantarae/issues |
+| 마케팅 URL | https://github.com/daeha76/hantarae |
 | 앱 개인정보 (영양 성분표) | **데이터를 수집하지 않음** |
 | 수출 규정 | 표준 외 암호화 없음 (Info.plist `ITSAppUsesNonExemptEncryption = NO`) |
 
 ## 프로모션 텍스트 (170자)
 
-한지로 맥에서 HWP·HWPX 문서를 무료로 열고 고치세요. 한컴 단축키를 그대로 쓰고, Finder에서 스페이스바로 미리 볼 수 있어요. 지금은 베타예요.
+한타래로 맥에서 HWP·HWPX 문서를 무료로 열고 고치세요. 한컴 단축키를 그대로 쓰고, Finder에서 스페이스바로 미리 볼 수 있어요. 지금은 베타예요.
 
 ## 설명
 
@@ -51,12 +51,12 @@ Windows 한글이나 유료 서비스 없이 맥에서 바로 한글 문서를 �
 아직 베타 테스트 단계예요. 기능이 자주 바뀌고 버그가 있을 수 있어요. 중요한 문서는 사본으로 작업해 주세요.
 
 오픈소스
-한지는 MIT 라이선스 오픈소스예요. 소스 코드, 버그 제보, 기여는 GitHub에서 할 수 있어요.
-https://github.com/daeha76/hanji
+한타래는 MIT 라이선스 오픈소스예요. 소스 코드, 버그 제보, 기여는 GitHub에서 할 수 있어요.
+https://github.com/daeha76/hantarae
 
 고지
-한지는 rhwp(MIT, © Edward Kim)를 엔진·편집 화면으로 사용하는 독립 프로젝트예요.
-"한글", "한컴", "HWP", "HWPX"는 주식회사 한글과컴퓨터의 등록 상표예요. 한지는 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않아요.
+한타래는 rhwp(MIT, © Edward Kim)를 엔진·편집 화면으로 사용하는 독립 프로젝트예요.
+"한글", "한컴", "HWP", "HWPX"는 주식회사 한글과컴퓨터의 등록 상표예요. 한타래는 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않아요.
 
 ## 키워드 (100바이트, 쉼표)
 
@@ -68,16 +68,16 @@ https://github.com/daeha76/hanji
 
 ## 심사 메모 (App Review에게)
 
-Hanji (한지) is a free, open-source (MIT) editor for HWP/HWPX documents, the standard Korean word-processor format.
+Hantarae (한타래) is a free, open-source (MIT) editor for HWP/HWPX documents, the standard Korean word-processor format.
 No account or login is required. The app works fully offline and never sends documents anywhere.
 To test: open any .hwp or .hwpx file (File > Open), or create a new document (File > New).
-Sample documents: https://github.com/daeha76/hanji/tree/main/core/tests/fixtures
+Sample documents: https://github.com/daeha76/hantarae/tree/main/core/tests/fixtures
 The editor UI is bundled HTML/JavaScript shown in a WKWebView and loaded only from the app bundle.
 
 ## 스크린샷
 
 맥 스크린샷은 16:10 (2880×1800 권장, 1280×800 이상) 1~10장. `docs/app-store/screenshots/`에 둔다.
-`app/tools/store-shot.sh <개발용 Hanji.app> <문서> <결과.png> [dark]`로 만든다(창을 띄우지 않고 편집 화면만 찍음).
+`app/tools/store-shot.sh <개발용 Hantarae.app> <문서> <결과.png> [dark]`로 만든다(창을 띄우지 않고 편집 화면만 찍음).
 예시 문서는 `node app/tools/store-docs.mjs <pkg 경로> <결과.hwp> report|letter`로 만든다(개인 문서를 쓰지 않는다).
 
 | 파일 | 장면 |
