@@ -1,5 +1,5 @@
 // 넘겨보기 점검 (개발용 빌드 전용): 숨긴 앱에서 실제 문서 열기 → 키보드로 쪽 넘기기 → 보기 메뉴로 수정 화면 전환을 돌린다.
-//   app/tools/reader-check.sh <개발용 Hantarae.app> <문서> [스크린샷.png]
+//   app/tools/reader-check.sh <개발용 HangeulStation.app> <문서> [스크린샷.png]
 #if DEBUG
 import AppKit
 import WebKit

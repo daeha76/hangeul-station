@@ -14,9 +14,9 @@ cat <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
-    <title>한타래</title>
+    <title>한글스테이션</title>
     <item>
-      <title>한타래 $name</title>
+      <title>한글스테이션 $name</title>
       <pubDate>$date</pubDate>
       <sparkle:version>$num</sparkle:version>
       <sparkle:shortVersionString>$name</sparkle:shortVersionString>

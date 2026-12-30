@@ -2,7 +2,7 @@
 # OpenHWP 맥 앱 릴리스 빌드 (규칙: docs/release-rules.md, APP-RELEASE-INFO.md)
 # 번호 올리기 → 커밋·푸시로 번호 예약 → 깨끗한 HEAD로 아카이브 → 같은 번호로
 #   appstore: App Store Connect 업로드(TestFlight·심사용. 심사 제출은 사람이 확인 후 직접)
-#   dmg     : HantaraeDirect(Sparkle 자동 업데이트 포함) → Developer ID 서명 → 공증 → DMG → Drive 보관
+#   dmg     : HangeulStationDirect(Sparkle 자동 업데이트 포함) → Developer ID 서명 → 공증 → DMG → Drive 보관
 #             → GitHub Releases "초안"에 DMG와 appcast.xml(업데이트 알림) 첨부. 공개는 사람이 직접 Publish
 #             공개(Publish)하면 그 릴리스가 latest가 되어 설치된 DMG판들이 업데이트를 받는다
 #
@@ -25,7 +25,7 @@ TEAM=2C743C9Y8K
 YML=app/project.yml
 WORK="$ROOT/build/release"
 NOTARY_PROFILE=${NOTARY_PROFILE:-openhwp-notary}
-REPO=daeha76/hantarae
+REPO=daeha76/hangeul-station
 SPM="$ROOT/build/spm"                         # Swift 패키지 캐시 (Sparkle 도구 bin/ 도 여기)
 SPARKLE_BIN="$SPM/artifacts/sparkle/Sparkle/bin"
 SPARKLE_ACCOUNT=hanji                         # 업데이트 서명 비밀 키: 키체인(generate_keys --account hanji)
@@ -88,13 +88,13 @@ git archive HEAD | tar -x -C "$WORK/src"
 ln -s "$ROOT/web/dist" "$WORK/src/web/dist"
 ln -s "$ROOT/core/target" "$WORK/src/core/target"
 (cd "$WORK/src/app" && xcodegen -q)
-# 앱스토어판(OpenHWP)과 직접 배포판(HantaraeDirect, Sparkle 포함)은 따로 아카이브한다
+# 앱스토어판(OpenHWP)과 직접 배포판(HangeulStationDirect, Sparkle 포함)은 따로 아카이브한다
 archive() { # <스킴> <아카이브 이름>
   xcodebuild -project "$WORK/src/app/OpenHWP.xcodeproj" -scheme "$1" -configuration Release \
     -clonedSourcePackagesDirPath "$SPM" -archivePath "$WORK/$2.xcarchive" "${auth[@]}" archive -quiet
 }
 want appstore && archive OpenHWP OpenHWP
-want dmg && archive HantaraeDirect HantaraeDirect
+want dmg && archive HangeulStationDirect HangeulStationDirect
 
 export_plist() { # <method> [destination]
   cat > "$WORK/export-$1.plist" <<EOF
@@ -120,9 +120,9 @@ fi
 
 # ── 4) DMG: Developer ID → 공증 → 스테이플 ─────────────────────────────────
 if want dmg; then
-  xcodebuild -exportArchive -archivePath "$WORK/HantaraeDirect.xcarchive" -exportPath "$WORK/export" \
+  xcodebuild -exportArchive -archivePath "$WORK/HangeulStationDirect.xcarchive" -exportPath "$WORK/export" \
     -exportOptionsPlist "$(export_plist developer-id)" "${auth[@]}" -quiet
-  APP_PATH="$WORK/export/Hantarae.app"
+  APP_PATH="$WORK/export/HangeulStation.app"
   codesign --verify --deep --strict "$APP_PATH"
   # grep -q가 먼저 끝나면 pipefail에 걸리므로 출력을 받아 두고 검사한다
   sig=$(codesign -dvv "$APP_PATH" 2>&1)   # 서명자(Authority)는 -dvv부터 나온다
@@ -131,13 +131,13 @@ if want dmg; then
 
   notarize() { xcrun notarytool submit "$1" "${notary_auth[@]}" --wait --timeout 8h; }   # 새 팀의 첫 공증은 몇 시간 걸리기도 한다
   # 앱을 먼저 공증·스테이플해 두면 DMG 밖으로 꺼낸 뒤 인터넷 없이 처음 열어도 통과한다
-  ditto -c -k --keepParent "$APP_PATH" "$WORK/Hantarae.zip"
-  notarize "$WORK/Hantarae.zip"
+  ditto -c -k --keepParent "$APP_PATH" "$WORK/HangeulStation.zip"
+  notarize "$WORK/HangeulStation.zip"
   xcrun stapler staple "$APP_PATH"
 
-  DMG="$WORK/Hantarae-$name-$num.dmg"
+  DMG="$WORK/HangeulStation-$name-$num.dmg"
   mkdir -p "$WORK/dmg"; cp -R "$APP_PATH" "$WORK/dmg/"; ln -s /Applications "$WORK/dmg/Applications"
-  hdiutil create -quiet -volname "한타래 $name" -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO "$DMG"
+  hdiutil create -quiet -volname "한글스테이션 $name" -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO "$DMG"
   # DMG 자체 서명은 키체인에 Developer ID 키가 있을 때만 (클라우드 서명이면 건너뜀, 공증·스테이플은 그대로 됨)
   ident=$(security find-identity -v -p codesigning | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -1)
   [[ -n "$ident" ]] && codesign --sign "$ident" --timestamp "$DMG"
@@ -156,7 +156,7 @@ if want dmg; then
   if [[ "${GH_RELEASE:-1}" == 1 ]]; then
     # prerelease로 만들지 않는다: 공개하면 latest가 되어야 설치된 앱이 appcast를 찾는다(releases/latest/download)
     gh release create "$TAG" "$DMG" "$APPCAST" --draft --target "$(git rev-parse HEAD)" \
-      --title "한타래 $name (빌드 $num) 베타" --notes-file tool/release-notes.md
+      --title "한글스테이션 $name (빌드 $num) 베타" --notes-file tool/release-notes.md
     echo "  → GitHub Releases 초안: $TAG (Publish하면 DMG판 사용자에게 업데이트 알림이 가요)"
   fi
 fi

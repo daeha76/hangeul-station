@@ -3,7 +3,7 @@
 //
 // CFPlugIn 구조, 파일을 안전하게 읽는 방식(일반 파일만·크기 상한·읽는 중 바뀌면 거부), 실패해도 이전 본문을
 // 지우는 계약은 알한글(alhangeul-macos, MIT, Copyright (c) 2025-2026 Taegyu Lee)의
-// Sources/SpotlightImporter/Importer.m에서 가져와 한타래 코어(hwp_extract_text)에 맞게 C로 옮겼다. 출처: NOTICE.md
+// Sources/SpotlightImporter/Importer.m에서 가져와 한글스테이션 코어(hwp_extract_text)에 맞게 C로 옮겼다. 출처: NOTICE.md
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreFoundation/CFPlugInCOM.h>
 #include <CoreServices/CoreServices.h>
@@ -131,7 +131,7 @@ static MDImporterInterfaceStruct Interface = {
 };
 
 __attribute__((visibility("default")))
-void *HantaraeImporterFactory(CFAllocatorRef allocator, CFUUIDRef typeID) {
+void *HangeulStationImporterFactory(CFAllocatorRef allocator, CFUUIDRef typeID) {
     (void)allocator;
     if (!typeID || !CFEqual(typeID, kMDImporterTypeID)) return NULL;
     Importer *instance = calloc(1, sizeof(Importer));

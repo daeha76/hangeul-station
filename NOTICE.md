@@ -1,6 +1,6 @@
 # NOTICE — 서드파티 고지
 
-한타래는 아래 오픈소스를 **활용**하는 독립 프로젝트예요. 업스트림 저장소를 포크하거나 수정해서
+한글스테이션는 아래 오픈소스를 **활용**하는 독립 프로젝트예요. 업스트림 저장소를 포크하거나 수정해서
 올리지 않고, 정해진 버전을 받아 와서 빌드할 때 우리 패치를 얹는 방식이에요.
 
 ## rhwp (엔진·에디터 화면)
@@ -21,12 +21,12 @@
 - 저장소: https://github.com/postmelee/alhangeul-macos (가져온 시점 커밋 `931fc24`, 2026-12-09)
 - 라이선스: MIT — Copyright (c) 2025-2026 Taegyu Lee
 - 쓰는 부분: 쪽 SVG를 화면 밖 WebView에서 한 쪽씩 PDF로 그려 묶는 구조, PDF 저장 대화상자·원자적 쓰기,
-  인쇄 용지 방향 판단, PDFKit 인쇄 작업 설정. 코드를 그대로 쓰지 않고 한타래 구조와 앱 샌드박스에 맞게
+  인쇄 용지 방향 판단, PDFKit 인쇄 작업 설정. 코드를 그대로 쓰지 않고 한글스테이션 구조와 앱 샌드박스에 맞게
   옮겨 고쳤어요(`app/OpenHWP/PagePDFRenderer.swift`, `app/OpenHWP/PDFOutput.swift`).
 - Spotlight 가져오기(`app/Spotlight/Importer.c`): CFPlugIn mdimporter 구조, 파일을 안전하게 읽는 방식
   (일반 파일만·크기 상한·읽는 중 바뀌면 거부), 다시 색인할 때 이전 본문을 지우는 계약을 그 저장소의
-  `Sources/SpotlightImporter/Importer.m`에서 가져와 한타래 코어(`hwp_extract_text`)에 맞게 C로 옮겼어요.
-- 그 저장소의 이름·로고·글꼴 파일은 쓰지 않아요. 한타래는 그 프로젝트와 관련이 없는 독립 프로젝트예요.
+  `Sources/SpotlightImporter/Importer.m`에서 가져와 한글스테이션 코어(`hwp_extract_text`)에 맞게 C로 옮겼어요.
+- 그 저장소의 이름·로고·글꼴 파일은 쓰지 않아요. 한글스테이션는 그 프로젝트와 관련이 없는 독립 프로젝트예요.
 
 ```text
 MIT License
@@ -208,4 +208,4 @@ POSSIBILITY OF SUCH DAMAGE.
 ## 상표
 
 "한글", "한컴", "HWP", "HWPX"는 주식회사 한글과컴퓨터의 등록 상표예요.
-한타래는 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않는 독립 프로젝트예요.
+한글스테이션는 한글과컴퓨터와 관련이 없고, 보증이나 후원을 받지 않는 독립 프로젝트예요.
