@@ -93,6 +93,6 @@ jobs:
           CORE_TARGETS: aarch64-apple-darwin
           CORE_PREBUILT: "1"
         run: |
-          xcodebuild -project OpenHWP.xcodeproj -scheme HantaraeDirect -configuration Debug \
+          xcodebuild -project OpenHWP.xcodeproj -scheme HangeulStationDirect -configuration Debug \
             -destination 'platform=macOS,arch=arm64' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build

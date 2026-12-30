@@ -1,8 +1,8 @@
-# Hantarae (한타래)
+# Hangeul Station (한글스테이션)
 
 **A free editor for opening and editing HWP/HWPX documents on macOS**
 
-[![CI](https://github.com/daeha76/hantarae/actions/workflows/ci.yml/badge.svg)](https://github.com/daeha76/hantarae/actions/workflows/ci.yml)
+[![CI](https://github.com/daeha76/hangeul-station/actions/workflows/ci.yml/badge.svg)](https://github.com/daeha76/hangeul-station/actions/workflows/ci.yml)
 ![status: beta](https://img.shields.io/badge/status-beta-orange)
 ![platform: macOS 14+](https://img.shields.io/badge/platform-macOS%2014%2B-lightgrey)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -10,14 +10,14 @@
 [한국어](README.md)
 
 > **⚠️ Beta.** Features change often and bugs are expected. Please work on copies of important
-> documents, and report problems in [Issues](https://github.com/daeha76/hantarae/issues).
+> documents, and report problems in [Issues](https://github.com/daeha76/hangeul-station/issues).
 
 HWP is the document format used across Korean government, schools and many companies.
-Hantarae lets you open, edit and save HWP files on a Mac without Windows or a paid service,
+Hangeul Station lets you open, edit and save HWP files on a Mac without Windows or a paid service,
 with a focus on keeping the **familiar Hancom keyboard shortcuts**.
 
 <!-- Screenshot / demo GIF: add docs/images/screenshot.png and uncomment -->
-<!-- ![Hantarae](docs/images/screenshot.png) -->
+<!-- ![Hangeul Station](docs/images/screenshot.png) -->
 
 ## Features
 
@@ -28,12 +28,12 @@ with a focus on keeping the **familiar Hancom keyboard shortcuts**.
 
 ## Install
 
-Download the signed and notarized `Hantarae-<version>.dmg` from [Releases](https://github.com/daeha76/hantarae/releases/latest), open it and drag Hantarae to Applications (macOS 14+).
+Download the signed and notarized `HangeulStation-<version>.dmg` from [Releases](https://github.com/daeha76/hangeul-station/releases/latest), open it and drag Hangeul Station to Applications (macOS 14+).
 The Mac App Store version is in review and a Homebrew cask is coming. You can also [build from source](#build-from-source).
 
 ## How it is built
 
-Hantarae is an independent project that **uses** the open-source HWP engine **[rhwp](https://github.com/edwardkim/rhwp)** (MIT, Edward Kim).
+Hangeul Station is an independent project that **uses** the open-source HWP engine **[rhwp](https://github.com/edwardkim/rhwp)** (MIT, Edward Kim).
 It does not fork rhwp; it pins a release (v0.9.2), applies its own patches (`web/patches/`) at build time, and wraps it in a native macOS app.
 See [NOTICE.md](NOTICE.md) for details. Many thanks to the rhwp contributors.
 
@@ -72,12 +72,12 @@ the [Code of Conduct](CODE_OF_CONDUCT.md), and report security issues privately 
 This project is maintained by [@daeha76](https://github.com/daeha76) and developed with help from
 [Claude](https://claude.ai) (Anthropic). AI-assisted commits carry a `Co-Authored-By` line, and every change goes through tests and automated review.
 
-Please use the "Hantarae" name only to refer to this project; if you redistribute a fork, use a different name.
+Please use the "Hangeul Station" name only to refer to this project; if you redistribute a fork, use a different name.
 
 ## Trademarks
 
 "Hangul", "Hancom", "HWP" and "HWPX" are registered trademarks of Hancom Inc.
-Hantarae is not affiliated with, endorsed or sponsored by Hancom Inc.
+Hangeul Station is not affiliated with, endorsed or sponsored by Hancom Inc.
 
 ## License
 

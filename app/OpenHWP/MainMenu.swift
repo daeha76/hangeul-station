@@ -29,7 +29,7 @@ enum MainMenu {
     }
 
     private static func appMenu() -> NSMenu {
-        // 실행 파일 이름(Hantarae) 대신 언어별 표시 이름(한타래/Hantarae)을 메뉴에 쓴다
+        // 실행 파일 이름(Hangeul Station) 대신 언어별 표시 이름(한글스테이션/Hangeul Station)을 메뉴에 쓴다
         let info = Bundle.main.localizedInfoDictionary ?? Bundle.main.infoDictionary ?? [:]
         let name = info["CFBundleDisplayName"] as? String ?? ProcessInfo.processInfo.processName
         let menu = NSMenu(title: name)
