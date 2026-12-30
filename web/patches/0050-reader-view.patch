@@ -307,7 +307,7 @@ index 0000000..7aa5497
 +export const READER_GAP = 18;
 +const SPREAD_GAP = 4;
 +const MIN_PAGE_WIDTH = 60;
-+const STORAGE_KEY = 'hanji-reader-settings';
++const STORAGE_KEY = 'hantarae-reader-settings';
 +export const DEFAULT_READER_SETTINGS: ReaderSettings = { direction: 'vertical', spread: false, fitWidth: false };
 +
 +export function parseReaderSettings(raw: string | null): ReaderSettings {

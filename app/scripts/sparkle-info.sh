@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 직접 배포판(HanjiDirect)만: 빌드된 Info.plist에 Sparkle 설정을 넣는다(서명 전 단계).
+# 직접 배포판(HantaraeDirect)만: 빌드된 Info.plist에 Sparkle 설정을 넣는다(서명 전 단계).
 # 앱스토어판 Info.plist에는 업데이트 관련 키가 들어가지 않게 원본 OpenHWP/Info.plist는 그대로 둔다.
 set -euo pipefail
 PLIST="$TARGET_BUILD_DIR/$INFOPLIST_PATH"

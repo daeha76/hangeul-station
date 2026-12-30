@@ -25,7 +25,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Hanji Spotlight Importer</string>
+	<string>Hantarae Spotlight Importer</string>
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
@@ -37,7 +37,7 @@
 	<key>CFPlugInFactories</key>
 	<dict>
 		<key>7F96313F-4105-462C-ADD7-290C41A4F604</key>
-		<string>HanjiImporterFactory</string>
+		<string>HantaraeImporterFactory</string>
 	</dict>
 	<key>CFPlugInTypes</key>
 	<dict>

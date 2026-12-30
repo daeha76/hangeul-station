@@ -1,8 +1,8 @@
-# 한지(Hanji) 개인정보 처리방침
+# 한타래(Hantarae) 개인정보 처리방침
 
 시행일: 2026년 12월 16일
 
-한지(Hanji, 이하 "앱")는 맥에서 HWP·HWPX 문서를 열고 편집하는 오픈소스 앱이에요.
+한타래(Hantarae, 이하 "앱")는 맥에서 HWP·HWPX 문서를 열고 편집하는 오픈소스 앱이에요.
 
 ## 수집하는 정보
 
@@ -24,12 +24,12 @@
 
 ## 문의
 
-이슈 게시판: https://github.com/daeha76/hanji/issues
+이슈 게시판: https://github.com/daeha76/hantarae/issues
 
 ---
 
-# Hanji Privacy Policy
+# Hantarae Privacy Policy
 
 Effective: December 16, 2026
 
-**Hanji does not collect any personal data.** Documents are opened and saved only on your Mac and are never sent anywhere. There are no accounts, ads, analytics or usage statistics, and the app does not connect to the internet. A one-time copy of an original document is kept in the app's own folder on your Mac when you first save over it (File → "원본 백업 폴더 열기"). Questions: https://github.com/daeha76/hanji/issues
+**Hantarae does not collect any personal data.** Documents are opened and saved only on your Mac and are never sent anywhere. There are no accounts, ads, analytics or usage statistics, and the app does not connect to the internet. A one-time copy of an original document is kept in the app's own folder on your Mac when you first save over it (File → "원본 백업 폴더 열기"). Questions: https://github.com/daeha76/hantarae/issues
