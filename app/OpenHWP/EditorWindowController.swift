@@ -26,7 +26,8 @@ final class EditorWindowController: NSWindowController, WKNavigationDelegate, WK
     private var diagWatch: DiagWatch?
     #endif
 
-    init() {
+    /// - Parameter startInReader: 문서를 넘겨보기(읽기 화면)로 먼저 보여 준다
+    init(startInReader: Bool = false) {
         let config = WKWebViewConfiguration()
         // DESKTOP_HOST.md: 복구본(IndexedDB)은 Studio가 관리하므로 영속 저장소가 전제다.
         // 에디터 전용 저장소(앱 전용, 다른 웹 데이터와 분리). 비영속으로 두면 글꼴 확인 결과 같은
@@ -35,14 +36,17 @@ final class EditorWindowController: NSWindowController, WKNavigationDelegate, WK
         // 평소 쓰는 OpenHWP가 켜져 있으면 점검 프로세스의 에디터가 아무 출력 없이 멈춘다.
         config.websiteDataStore = SelfTest.arguments == nil ? Self.editorDataStore : Self.selfTestDataStore
         #if DEBUG
-        if FreezeTest.enabled || SelfTest.pdfCheckName != nil { config.websiteDataStore = FreezeTest.dataStore } // 점검은 평소 저장소를 안 건드린다
+        if FreezeTest.enabled || ReaderTest.enabled || SelfTest.pdfCheckName != nil { config.websiteDataStore = FreezeTest.dataStore } // 점검은 평소 저장소를 안 건드린다
         #endif
         config.setURLSchemeHandler(StudioSchemeHandler(), forURLScheme: StudioSchemeHandler.scheme)
         let content = config.userContentController
         content.addUserScript(WKUserScript(source: StudioBridge.userScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(WeakScriptHandler(bridge), name: StudioBridge.handlerName)
+        if startInReader {
+            content.addUserScript(WKUserScript(source: StudioBridge.startInReaderScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         #if DEBUG
-        if FreezeTest.enabled || SelfTest.pdfCheckName != nil {
+        if FreezeTest.enabled || ReaderTest.enabled || SelfTest.pdfCheckName != nil {
             content.addUserScript(WKUserScript(source: Self.selfTestFontPromptDismiss, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
             // 앞선 점검이 강제 종료되며 남긴 복구본 안내도 바로 닫는다(점검 전용 저장소 안의 것)
             content.addUserScript(WKUserScript(source: Self.selfTestFontPromptDismiss.replacingOccurrences(of: "/글꼴/", with: "/복구/"), injectionTime: .atDocumentEnd, forMainFrameOnly: true))

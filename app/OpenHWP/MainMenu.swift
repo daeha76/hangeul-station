@@ -8,6 +8,7 @@ enum MainMenu {
         main.addItem(submenu(appMenu()))
         main.addItem(submenu(fileMenu()))
         main.addItem(submenu(editMenu()))
+        main.addItem(submenu(viewMenu()))
         let window = windowMenu()
         main.addItem(submenu(window))
         NSApplication.shared.windowsMenu = window
@@ -68,6 +69,13 @@ enum MainMenu {
         menu.addItem(item("복사하기", #selector(NSText.copy(_:)), "c"))
         menu.addItem(item("붙이기", #selector(NSText.paste(_:)), "v"))
         menu.addItem(item("전체 선택", #selector(NSText.selectAll(_:)), "a"))
+        return menu
+    }
+
+    private static func viewMenu() -> NSMenu {
+        let menu = NSMenu(title: "보기")
+        // 제목은 지금 화면에 따라 "넘겨보기" / "수정하기"로 바뀐다(HwpFileDocument)
+        menu.addItem(item("넘겨보기", #selector(HwpFileDocument.toggleReader(_:)), "e", [.command, .option]))
         return menu
     }
 
