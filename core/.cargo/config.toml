@@ -1,0 +1,4 @@
+# 인텔(x86_64) 코어 빌드: curve25519-dalek 5.1의 simd 백엔드가 지금 rustc(1.97)에서 컴파일되지 않아
+# (curve25519_dalek_derive를 못 찾음) 순수 구현(serial)을 쓴다. 서명 확인에만 쓰여 속도 차이는 없다시피 하다.
+[target.x86_64-apple-darwin]
+rustflags = ["--cfg", 'curve25519_dalek_backend="serial"']
