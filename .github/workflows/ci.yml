@@ -74,6 +74,9 @@ jobs:
       - name: HwpKit tests
         working-directory: app/HwpKit
         run: swift test
+      - name: MarkdownKit tests
+        working-directory: app/MarkdownKit
+        run: swift test
       - name: Editor bundle
         run: web/build.sh
       - name: XcodeGen

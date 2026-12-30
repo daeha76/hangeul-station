@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--selftest") {
             UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO"])
         }
+        _ = DocumentController() // 처음 만든 것이 NSDocumentController.shared가 된다
         let app = NSApplication.shared
         app.delegate = delegate
         app.mainMenu = MainMenu.make()
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let args = SelfTest.arguments { SelfTest.run(input: args.input, output: args.output) }
         #if DEBUG
         MenuDump.attach()
+        DocumentController.checkFormats()
         #endif
     }
 

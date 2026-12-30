@@ -39,6 +39,26 @@
 			<key>LSItemContentTypes</key><array><string>com.hancom.hwp</string></array>
 			<key>NSDocumentClass</key><string>$(PRODUCT_MODULE_NAME).HwpFileDocument</string>
 		</dict>
+		<!-- 아래 형식은 이미 쓰는 앱을 밀어내지 않도록 Alternate(다음으로 열기에만 보임). 목록은 Formats/FileFormat.swift와 같아야 한다 -->
+		<dict>
+			<key>CFBundleTypeName</key><string>마크다운 문서</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>net.daringfireball.markdown</string></array>
+			<key>NSDocumentClass</key><string>$(PRODUCT_MODULE_NAME).MarkdownDocument</string>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>엑셀 문서</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>org.openxmlformats.spreadsheetml.sheet</string>
+				<string>org.openxmlformats.spreadsheetml.sheet.macroenabled</string>
+				<string>com.microsoft.excel.xls</string>
+			</array>
+			<key>NSDocumentClass</key><string>$(PRODUCT_MODULE_NAME).PreviewDocument</string>
+		</dict>
 	</array>
 	<!-- 한컴 앱이 없어도 형식을 알 수 있도록 "가져온" 형식으로 선언 (다른 앱 선언이 있으면 그쪽 우선) -->
 	<key>UTImportedTypeDeclarations</key>
@@ -61,6 +81,16 @@
 			<dict>
 				<key>public.filename-extension</key><array><string>hwp</string></array>
 				<key>public.mime-type</key><array><string>application/x-hwp</string></array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key><string>net.daringfireball.markdown</string>
+			<key>UTTypeDescription</key><string>마크다운 문서</string>
+			<key>UTTypeConformsTo</key><array><string>public.plain-text</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key><array><string>md</string><string>markdown</string></array>
+				<key>public.mime-type</key><array><string>text/markdown</string></array>
 			</dict>
 		</dict>
 	</array>

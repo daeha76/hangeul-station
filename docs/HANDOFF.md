@@ -17,6 +17,8 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 |---|---|
 | `core/` | Rust 코어(검증 저장, C FFI). `cargo test` |
 | `app/HwpKit/` | Swift 패키지(코어 연결, Quick Look HTML). `cargo build --release`(core) 뒤 `swift test` |
+| `app/MarkdownKit/` | 마크다운 글 읽기·쓰기, HTML 만들기, 편집 도움(화면 없음). `swift test` |
+| `app/OpenHWP/Formats/` | 형식 목록. 새 형식을 붙이는 방법은 docs/formats.md |
 | `app/` | XcodeGen 프로젝트. `xcodegen && xcodebuild -project OpenHWP.xcodeproj -scheme OpenHWP -configuration Release build` |
 | `web/build.sh` | rhwp-studio 0.9.2 sparse 체크아웃 → `web/patches/*.patch` 적용 → 오프라인 묶음 `web/dist` |
 | `web/patches/0001-…` | 한컴 원래 단축키(데스크톱 앱 전용) |

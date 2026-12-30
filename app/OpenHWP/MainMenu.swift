@@ -47,6 +47,13 @@ enum MainMenu {
     private static func fileMenu() -> NSMenu {
         let menu = NSMenu(title: "파일")
         menu.addItem(item("새 문서", #selector(NSDocumentController.newDocument(_:)), "n"))
+        // 첫 형식(HWPX)은 위의 "새 문서". 새로 만들 수 있는 나머지 형식을 이어 붙인다
+        for format in FileFormat.all.dropFirst() {
+            guard let title = format.newTitle else { continue }
+            let entry = item(title, #selector(DocumentController.newDocumentOfType(_:)))
+            entry.representedObject = format.types.first
+            menu.addItem(entry)
+        }
         menu.addItem(item("열기…", #selector(NSDocumentController.openDocument(_:)), "o"))
         menu.addItem(.separator())
         menu.addItem(item("닫기", #selector(NSWindow.performClose(_:)), "w"))
@@ -74,7 +81,7 @@ enum MainMenu {
 
     private static func viewMenu() -> NSMenu {
         let menu = NSMenu(title: "보기")
-        // 제목은 지금 화면에 따라 "넘겨보기" / "수정하기"로 바뀐다(HwpFileDocument)
+        // 제목은 지금 화면에 따라 "넘겨보기" / "수정하기"로 바뀐다(HwpFileDocument, MarkdownDocument)
         menu.addItem(item("넘겨보기", #selector(HwpFileDocument.toggleReader(_:)), "e", [.command, .option]))
         return menu
     }
