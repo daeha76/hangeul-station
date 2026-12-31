@@ -36,6 +36,8 @@ enum PDFBoldTextMerge {
         let blocks = pattern.matches(in: content, range: NSRange(location: 0, length: ns.length)).map(\.range)
         guard blocks.count >= 2 else { return (content, 0) }
 
+        let colors = strokeColors(in: content)
+        var nextColor = 0       // 지금 덩어리보다 뒤에 있는 첫 색
         var out = ""
         var cursor = 0          // 아직 내보내지 않은 첫 위치
         var changes = 0
@@ -60,7 +62,8 @@ enum PDFBoldTextMerge {
             if between.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                let offset = syntheticBoldOffset(first, second) {
                 // 비켜 찍은 짝: 칠하는 색을 테두리 색으로 써서 비킨 만큼의 굵기로 테두리를 두른다.
-                let color = strokeColor(fromFillIn: ns.substring(to: a.location))
+                while nextColor < colors.count, colors[nextColor].location < a.location { nextColor += 1 }
+                let color = nextColor > 0 ? colors[nextColor - 1].value : "0 G" // 못 찾으면 검정
                 out += before + "q " + color + " " + format(offset) + " w 0 J 0 j 2 Tr\n" + first + "\nQ"
                 cursor = b.upperBound
                 changes += 1
@@ -107,32 +110,34 @@ enum PDFBoldTextMerge {
         return dx
     }
 
-    /// 덩어리 앞에서 마지막으로 정한 칠하기 색을 같은 테두리 색 연산으로 바꾼다(못 찾으면 검정).
-    static func strokeColor(fromFillIn prefix: String) -> String {
+    /// 칠하기 색을 정하는 연산의 자리와, 그 색을 테두리 색으로 정하는 연산. 자리 순서.
+    /// 쪽마다 한 번만 훑는다(굵은 글자마다 앞부분을 다시 훑으면 굵은 글씨가 많은 쪽 하나에 수십 초가 걸렸다).
+    static func strokeColors(in content: String) -> [(location: Int, value: String)] {
         let patterns = [
             #"(?<![0-9.])((?:[-0-9.]+\s+)+)scn?\b"#, #"((?:[-0-9.]+\s+){3})rg\b"#, #"(?<![0-9.])([-0-9.]+\s+)g\b"#,
             #"((?:[-0-9.]+\s+){4})k\b"#,
         ]
-        var best: (location: Int, value: String)?
-        let ns = prefix as NSString
+        let ns = content as NSString
+        let whole = NSRange(location: 0, length: ns.length)
+        let spaces = try! NSRegularExpression(pattern: #"(/[A-Za-z0-9]+)\s+cs\b"#).matches(in: content, range: whole)
+            .map { (end: $0.range.upperBound, name: ns.substring(with: $0.range(at: 1))) }
+        var found: [(location: Int, value: String)] = []
         for (kind, pattern) in patterns.enumerated() {
-            let regex = try! NSRegularExpression(pattern: pattern)
-            guard let m = regex.matches(in: prefix, range: NSRange(location: 0, length: ns.length)).last else { continue }
-            let value: String
-            switch kind {
-            case 0:
-                // sc는 앞서 cs로 정한 색 공간의 값이다. 같은 색 공간을 테두리(CS)에도 건다.
-                let space = (try! NSRegularExpression(pattern: #"(/[A-Za-z0-9]+)\s+cs\b"#))
-                    .matches(in: prefix, range: NSRange(location: 0, length: m.range.location)).last
-                    .map { ns.substring(with: $0.range(at: 1)) + " CS " } ?? ""
-                value = space + squeeze(ns.substring(with: m.range(at: 1))) + " SC"
-            case 1: value = squeeze(ns.substring(with: m.range(at: 1))) + " RG"
-            case 2: value = squeeze(ns.substring(with: m.range(at: 1))) + " G"
-            default: value = squeeze(ns.substring(with: m.range(at: 1))) + " K"
+            var space = 0 // 이 연산보다 앞에 있는 cs의 수
+            for m in try! NSRegularExpression(pattern: pattern).matches(in: content, range: whole) {
+                let numbers = squeeze(ns.substring(with: m.range(at: 1)))
+                switch kind {
+                case 0:
+                    // sc는 앞서 cs로 정한 색 공간의 값이다. 같은 색 공간을 테두리(CS)에도 건다.
+                    while space < spaces.count, spaces[space].end <= m.range.location { space += 1 }
+                    found.append((m.range.location, (space > 0 ? spaces[space - 1].name + " CS " : "") + numbers + " SC"))
+                case 1: found.append((m.range.location, numbers + " RG"))
+                case 2: found.append((m.range.location, numbers + " G"))
+                default: found.append((m.range.location, numbers + " K"))
+                }
             }
-            if best == nil || m.range.location > best!.location { best = (m.range.location, value) }
         }
-        return best?.value ?? "0 G"
+        return found.sorted { $0.location < $1.location }
     }
 
     /// 줄바꿈·연속 공백을 공백 하나로(CoreGraphics는 콘텐츠를 80자 남짓에서 줄을 바꾼다)
