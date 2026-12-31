@@ -60,6 +60,20 @@ enum BinderTest {
         let long = [apply, pledge, plan].max { $0.pages.count < $1.pages.count }!
         let last = long.pages.last!, natural = long.pages.map(\.number)
         sidebar.outline.expandItem(long)
+        // 신청서는 9쪽 표가 10쪽으로 이어진다 → 물어보고, 고른 대로 옮긴다
+        check("이어진 쪽을 앎", apply.continued == [2, 4, 6, 8, 10] && pledge.continued == [3] && plan.continued.isEmpty,
+              "\(apply.continued.sorted()) \(pledge.continued.sorted()) \(plan.continued.sorted())")
+        sidebar.move([last], toPlace: 1)
+        check("끊기는 옮기기는 묻기 전에 옮기지 않음", window.attachedSheet != nil && long.pages.map(\.number) == natural)
+        window.attachedSheet.map { window.endSheet($0, returnCode: .alertThirdButtonReturn) }
+        await wait(5) { window.attachedSheet == nil }
+        check("취소하면 그대로", long.pages.map(\.number) == natural)
+        sidebar.move([last], toPlace: 1)
+        window.attachedSheet.map { window.endSheet($0, returnCode: .alertFirstButtonReturn) }
+        await wait(5) { long.pages.first?.number != 1 }
+        check("붙여 둔 채로 옮기기", long.pages.map(\.number) == [9, 10] + Array(1...8), "\(long.pages.map(\.number))")
+        key(6, 122, .command)
+        binder.askBrokenMove = { move, answer in answer(move.after) } // 아래부터는 끊고 옮긴다
         sidebar.move([last], toPlace: 1)
         check("마지막 쪽을 1쪽으로", long.pages.first === last && long.pages.count == natural.count, "\(long.pages.map(\.number))")
         check("쪽은 다른 문서로 못 옮김", sidebar.drop([last], files: [], on: long === apply ? pledge : apply, at: 0) == nil)

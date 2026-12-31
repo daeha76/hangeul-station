@@ -10,7 +10,13 @@ final class BinderConverter {
     /// 문서 하나에 쓰는 시간의 한도. 넘으면 편집기를 버리고 다음 문서는 새 편집기로 한다.
     private let timeout: Duration = .seconds(180)
 
-    func convert(_ data: Data, fileName: String) async throws -> PDFDocument {
+    struct Converted {
+        let pdf: PDFDocument
+        /// 앞쪽에서 글이나 표가 이어지는 쪽 번호(1부터)
+        let continued: Set<Int>
+    }
+
+    func convert(_ data: Data, fileName: String) async throws -> Converted {
         do {
             return try await Self.withDeadline(timeout) { try await self.run(data, fileName: fileName) }
         } catch {
@@ -19,7 +25,7 @@ final class BinderConverter {
         }
     }
 
-    private func run(_ data: Data, fileName: String) async throws -> PDFDocument {
+    private func run(_ data: Data, fileName: String) async throws -> Converted {
         let editor = self.editor ?? EditorWindowController(temporaryStore: true)
         self.editor = editor
         await editor.bridge.waitUntilReady()
@@ -30,7 +36,10 @@ final class BinderConverter {
         let after = try await editor.bridge.request("state")["documentEpoch"] as? Int
         guard let after, after != before else { throw ConvertError.notOpened }
         try Task.checkCancellation()
-        return try await PagePDFRenderer().render(PrintPages(try await editor.bridge.request("print.pages")))
+        let pages = try PrintPages(try await editor.bridge.request("print.pages"))
+        // 이어진 쪽을 못 알아내도 묶음은 볼 수 있다(옮길 때 묻지 않을 뿐)
+        let continued = try? await editor.bridge.request("pages.continued")["pages"] as? [Int]
+        return Converted(pdf: try await PagePDFRenderer().render(pages), continued: Set(continued ?? []))
     }
 
     enum ConvertError: LocalizedError {

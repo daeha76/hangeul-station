@@ -68,3 +68,10 @@ func 문서_옮기기(files: Set<String>, anchor: String?, expected: String) {
     #expect(try BinderOrder(data: o.encoded()) == o)
     #expect(throws: (any Error).self) { try BinderOrder(data: Data("{".utf8)) }
 }
+
+private extension BinderOrder {
+    /// 앱이 하듯 순서를 계산해(PageMove) 적는다(setPages)
+    mutating func movePages(file: String, count: Int, from positions: IndexSet, to target: Int) {
+        setPages(file: file, PageMove(order: pageOrder(file: file, count: count), from: positions, to: target, continued: []).after)
+    }
+}

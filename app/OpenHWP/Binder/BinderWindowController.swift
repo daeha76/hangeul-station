@@ -1,5 +1,6 @@
 // 묶음 창: 왼쪽 목록(BinderSidebar) + 오른쪽 넘겨보기(PDFView). 여러 문서가 한 권처럼 이어진다.
 import AppKit
+import BinderKit
 import PDFKit
 import UniformTypeIdentifiers
 
@@ -53,8 +54,30 @@ final class BinderWindowController: NSWindowController, NSWindowDelegate, NSTool
         sidebar.onSelect = { [weak self] in self?.go(to: $0, $1) }
         binder.onChange = { [weak self] in self?.reload() }
         binder.onNotice = { [weak self] in self?.notify($0) }
+        binder.askBrokenMove = { [weak self] in self?.ask($0, then: $1) }
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged(_:)), name: .PDFViewPageChanged, object: pdfView)
         reload()
+    }
+
+    private func ask(_ move: PageMove, then answer: @escaping ([Int]?) -> Void) {
+        guard let window, let first = move.broken.first else { return }
+        let alert = NSAlert()
+        alert.messageText = "이어진 글이 끊겨요"
+        alert.informativeText = "\(first - 1)쪽 끝과 \(first)쪽 처음은 한 문단이나 표로 이어져 있어요."
+            + (move.broken.count > 1 ? " 이런 곳이 \(move.broken.count)군데예요." : "")
+            + (move.together == nil ? "" : " 이어진 쪽을 붙여 둔 채로 옮길 수도 있어요.")
+            + " (쪽 번호는 원래 문서 기준)"
+        var choices: [[Int]?] = [move.after, nil]
+        if let together = move.together {
+            alert.addButton(withTitle: "붙여 둔 채로 옮기기")
+            choices.insert(together, at: 0)
+        }
+        alert.addButton(withTitle: "끊고 옮기기")
+        alert.addButton(withTitle: "취소")
+        alert.beginSheetModal(for: window) { response in
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            answer(choices.indices.contains(index) ? choices[index] : nil)
+        }
     }
 
     @available(*, unavailable)

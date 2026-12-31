@@ -1,0 +1,67 @@
+diff --git a/rhwp-studio/src/core/wasm-bridge.ts b/rhwp-studio/src/core/wasm-bridge.ts
+index 14914aecb..7c65b1c75 100644
+--- a/rhwp-studio/src/core/wasm-bridge.ts
++++ b/rhwp-studio/src/core/wasm-bridge.ts
+@@ -4589,6 +4589,27 @@ export class WasmBridge {
+     return JSON.parse((this.doc as any).getPositionOfPage(globalPage));
+   }
+ 
++  /**
++   * OpenHWP: 앞쪽에서 문단이나 표가 끊기지 않고 이어지는 쪽 번호(1부터).
++   * 새 쪽의 첫 문단(또는 그 문단에 든 표)이 앞쪽에도 그려져 있으면 이어진 쪽이다.
++   */
++  getContinuedPages(): number[] {
++    if (!this.doc) return [];
++    type Run = { secIdx?: number; paraIdx?: number; parentParaIdx?: number };
++    const runsOf = (page: number) => (JSON.parse(this.doc!.getPageTextLayout(page)) as { runs?: Run[] }).runs ?? [];
++    const continued: number[] = [];
++    let before = this.pageCount > 1 ? runsOf(0) : [];
++    for (let page = 1; page < this.pageCount; page++) {
++      const runs = runsOf(page);
++      const first = this.getPositionOfPage(page);
++      const inBody = (run: Run) => run.secIdx === first.sec && run.parentParaIdx === undefined && run.paraIdx === first.para;
++      const inTable = (run: Run) => run.secIdx === first.sec && run.parentParaIdx === first.para;
++      if (first.ok && [inBody, inTable].some(same => before.some(same) && runs.some(same))) continued.push(page + 1);
++      before = runs;
++    }
++    return continued;
++  }
++
+   getPageOfPosition(sectionIdx: number, paraIdx: number): import('./types').PageOfPositionResult {
+     if (!this.doc || typeof (this.doc as any).getPageOfPosition !== 'function') return { ok: false };
+     return JSON.parse((this.doc as any).getPageOfPosition(sectionIdx, paraIdx));
+diff --git a/rhwp-studio/src/desktop/desktop-host.ts b/rhwp-studio/src/desktop/desktop-host.ts
+index 6518f5185..bcaa790e6 100644
+--- a/rhwp-studio/src/desktop/desktop-host.ts
++++ b/rhwp-studio/src/desktop/desktop-host.ts
+@@ -47,6 +47,8 @@ export interface DesktopEditor {
+   lock(): () => void;
+   /** OpenHWP: 인쇄·PDF용 쪽 SVG와 쪽 크기(px, 96dpi), 화면이 쓰는 앱 내장 글꼴 목록 */
+   printPages?(memos?: { include: boolean; list: boolean }): DesktopPrintPages;
++  /** OpenHWP: 앞쪽에서 글이나 표가 이어지는 쪽 번호(1부터) */
++  continuedPages?(): number[];
+ }
+ 
+ export interface DesktopPrintPage { svg: string; width: number; height: number }
+@@ -364,6 +366,9 @@ export class DesktopHost implements DesktopFileCommands {
+         const include = memos.include === true;
+         return this.editor.printPages({ include, list: include && memos.list === true });
+       }
++      case 'pages.continued':
++        this.assertIdle();
++        return { pages: this.editor.continuedPages?.() ?? [] };
+       case 'theme': {
+         const { theme } = params;
+         if (theme !== 'light' && theme !== 'dark' && theme !== 'highContrast') {
+diff --git a/rhwp-studio/src/main.ts b/rhwp-studio/src/main.ts
+index 033be4cf3..21e1396ae 100644
+--- a/rhwp-studio/src/main.ts
++++ b/rhwp-studio/src/main.ts
+@@ -2428,6 +2428,7 @@ if (desktopTransport) {
+         fontFaces: getRegisteredLocalFontFaces(),
+       };
+     },
++    continuedPages: () => wasm.getContinuedPages(),
+     setReader(open) {
+       if (open === reader.isActive) return;
+       if (open) reader.open(editorVisiblePage); else reader.close();

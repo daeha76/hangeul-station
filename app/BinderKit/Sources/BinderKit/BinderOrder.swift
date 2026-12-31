@@ -83,16 +83,11 @@ public struct BinderOrder: Codable, Equatable, Sendable {
         return true
     }
 
-    /// `positions`(보이는 순서의 자리, 0부터)의 쪽들을 `target` 자리 앞으로 옮긴다.
-    public mutating func movePages(file: String, count: Int, from positions: IndexSet, to target: Int) {
-        guard let i = documents.firstIndex(where: { $0.file == file }) else { return }
-        let order = pageOrder(file: file, count: count)
-        let valid = positions.filteredIndexSet { order.indices.contains($0) }
-        let target = min(max(target, 0), order.count)
-        let moving = valid.map { order[$0] }
-        var rest = order.indices.filter { !valid.contains($0) }.map { order[$0] }
-        rest.insert(contentsOf: moving, at: target - valid.count(in: 0..<target))
-        documents[i].pages = rest == rest.sorted() ? nil : rest
+    /// 바꾼 쪽 순서를 적는다. 지금 쪽들을 한 번씩 늘어놓은 것이 아니면 무시한다.
+    public mutating func setPages(file: String, _ pages: [Int]) {
+        guard let i = documents.firstIndex(where: { $0.file == file }), !pages.isEmpty,
+              pages.sorted() == Array(1...pages.count) else { return }
+        documents[i].pages = pages == pages.sorted() ? nil : pages
     }
 
     public mutating func resetPages(file: String) {

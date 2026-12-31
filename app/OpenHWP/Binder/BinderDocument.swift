@@ -30,6 +30,8 @@ final class BinderItem: NSObject {
     fileprivate(set) var excluded = false
     /// 보여 줄 순서의 쪽. 다시 바꾸는 동안에는 옛 쪽을 그대로 보여 준다.
     fileprivate(set) var pages: [BinderPage] = []
+    /// 앞쪽에서 글이나 표가 이어지는 쪽 번호
+    fileprivate(set) var continued: Set<Int> = []
     /// PDFPage는 자기 문서가 사라지면 못 쓴다
     fileprivate var pdf: PDFDocument?
 
@@ -60,6 +62,8 @@ final class BinderDocument: NSDocument {
     var onChange: (() -> Void)?
     /// 사용자에게 한 줄로 알릴 일
     var onNotice: ((String) -> Void)?
+    /// 이어진 글이 끊기는 옮기기를 어떻게 할지 묻는다. 고른 순서를 돌려주면 그대로 옮긴다(nil이면 그만둔다).
+    var askBrokenMove: ((PageMove, @escaping ([Int]?) -> Void) -> Void)?
 
     private var window: BinderWindowController? { windowControllers.first as? BinderWindowController }
     /// PDF·인쇄에 들어갈 문서
@@ -174,7 +178,8 @@ final class BinderDocument: NSDocument {
         do {
             let data = try await Task.detached { try Data(contentsOf: url) }.value
             guard DocType.sniff(data) != nil else { throw SaveIssue.notHwp }
-            let pdf = try await converter.convert(data, fileName: item.file)
+            let converted = try await converter.convert(data, fileName: item.file)
+            let pdf = converted.pdf
             guard item.stamp == stamp else { return } // 바꾸는 사이 또 고쳤다: 다음 차례에 다시
             let natural = (0..<pdf.pageCount).compactMap { i in pdf.page(at: i).map { BinderPage(number: i + 1, pdf: $0) } }
             if order.dropStalePages(file: item.file, count: natural.count) {
@@ -182,6 +187,7 @@ final class BinderDocument: NSDocument {
                 onNotice?("‘\(item.title)’의 쪽 수가 바뀌어 쪽 순서를 원래대로 되돌렸어요.")
             }
             item.pdf = pdf
+            item.continued = converted.continued
             item.pages = order.pageOrder(file: item.file, count: natural.count).map { natural[$0 - 1] }
             item.state = .ready
         } catch {
@@ -236,7 +242,17 @@ final class BinderDocument: NSDocument {
 
     func movePages(of item: BinderItem, _ moving: [BinderPage], to index: Int) {
         let positions = IndexSet(moving.compactMap { page in item.pages.firstIndex { $0 === page } })
-        change { $0.movePages(file: item.file, count: item.pages.count, from: positions, to: index) }
+        let move = PageMove(order: item.pages.map(\.number), from: positions, to: index, continued: item.continued)
+        guard !move.broken.isEmpty, let askBrokenMove else { return apply(move.after, move, to: item) }
+        askBrokenMove(move) { [weak self] pages in pages.map { self?.apply($0, move, to: item) } }
+    }
+
+    private func apply(_ pages: [Int], _ move: PageMove, to item: BinderItem) {
+        guard item.pages.map(\.number) == move.before else { // 묻는 사이 문서가 바뀌었다
+            onNotice?("그사이 ‘\(item.title)’ 문서가 바뀌어 옮기지 않았어요. 다시 옮겨 주세요.")
+            return
+        }
+        change { $0.setPages(file: item.file, pages) }
     }
 
     func resetPages(of item: BinderItem) { change { $0.resetPages(file: item.file) } }
