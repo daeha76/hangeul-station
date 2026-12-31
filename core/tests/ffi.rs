@@ -74,3 +74,21 @@ fn 텍스트_뽑기_ffi() {
         hwp_bytes_free(q, short);
     }
 }
+
+#[test]
+fn 쪽_순서_바꾸기_입력_검사() {
+    let data = std::fs::read(format!("{}/tests/fixtures/sample1.hwpx", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let (zero, other) = ([0u32], [1u32]);
+    unsafe {
+        let (mut len, mut err) = (0usize, -1i32);
+        assert!(hwp_reorder_pages(ptr::null(), 0, ptr::null(), ptr::null(), ptr::null(), 0, &mut len, &mut err).is_null());
+        assert_eq!(err, HWP_ERR_ARGUMENT);
+        let out = hwp_reorder_pages(data.as_ptr(), data.len(), zero.as_ptr(), zero.as_ptr(), other.as_ptr(), 1, &mut len, &mut err);
+        assert!(out.is_null());
+        assert_eq!(err, HWP_ERR_ARGUMENT);
+        let out = hwp_reorder_pages(data.as_ptr(), data.len(), zero.as_ptr(), zero.as_ptr(), zero.as_ptr(), 1, &mut len, &mut err);
+        assert!(!out.is_null());
+        assert_eq!(err, HWP_OK);
+        hwp_bytes_free(out, len);
+    }
+}

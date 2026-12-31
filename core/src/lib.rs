@@ -6,8 +6,10 @@
 
 mod format;
 pub mod ffi;
+mod reorder;
 
 pub use format::Format;
+pub use reorder::{PageStart, ReorderError};
 use rhwp::DocumentCore;
 use std::fmt;
 

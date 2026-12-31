@@ -3,7 +3,7 @@
 //! 규칙: 모든 함수는 panic을 경계 밖으로 내보내지 않는다(catch_unwind).
 //! 문자열·바이트는 Rust가 할당하고, 반드시 대응하는 *_free로 돌려준다.
 
-use crate::{Format, HwpDoc, SaveError};
+use crate::{Format, HwpDoc, PageStart, ReorderError, SaveError};
 use std::ffi::{c_char, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
@@ -20,6 +20,10 @@ pub const HWP_ERR_SERIALIZE: i32 = 2;
 pub const HWP_ERR_REOPEN: i32 = 3;
 pub const HWP_ERR_MISMATCH: i32 = 4;
 pub const HWP_ERR_PANIC: i32 = 5;
+/// 떼려는 자리에서 글·표·필드가 이어짐 (hwp_reorder_pages)
+pub const HWP_ERR_JOINED: i32 = 6;
+/// 아직 쪽 순서를 바꿀 수 없는 문서 (hwp_reorder_pages)
+pub const HWP_ERR_UNSUPPORTED: i32 = 7;
 
 fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
@@ -159,6 +163,68 @@ pub unsafe extern "C" fn hwp_check_bytes(data: *const u8, len: usize, format: i3
     }
 }
 
+/// 쪽 순서를 바꾼 문서를 원래 형식의 바이트로 돌려준다 (crate::HwpDoc::reorder_pages). 원본 바이트는 그대로다.
+/// `sections[p]`·`paras[p]`는 원래 p쪽이 시작하는 구역·문단, `order[i]`는 새 i번째 자리에 올 원래 쪽(모두 0부터).
+/// 실패하면 NULL이고 `out_err`에 HWP_ERR_* 를 쓴다. hwp_bytes_free(ptr, *out_len)으로 해제.
+///
+/// # Safety
+/// `data`는 `len` 바이트, `sections`·`paras`·`order`는 각각 `count`개를 읽을 수 있는 포인터이거나 NULL,
+/// `out_len`·`out_err`는 쓸 수 있는 포인터.
+#[no_mangle]
+pub unsafe extern "C" fn hwp_reorder_pages(
+    data: *const u8,
+    len: usize,
+    sections: *const u32,
+    paras: *const u32,
+    order: *const u32,
+    count: usize,
+    out_len: *mut usize,
+    out_err: *mut i32,
+) -> *mut u8 {
+    if out_len.is_null() || out_err.is_null() {
+        return ptr::null_mut();
+    }
+    *out_len = 0;
+    *out_err = HWP_ERR_ARGUMENT;
+    if data.is_null() || len == 0 || sections.is_null() || paras.is_null() || order.is_null() || count == 0 {
+        return ptr::null_mut();
+    }
+    let bytes = std::slice::from_raw_parts(data, len);
+    let numbers = |p: *const u32| std::slice::from_raw_parts(p, count).iter().map(|&n| n as usize);
+    let starts: Vec<PageStart> =
+        numbers(sections).zip(numbers(paras)).map(|(section, para)| PageStart { section, para }).collect();
+    let order: Vec<usize> = numbers(order).collect();
+    let made = guard(Err(HWP_ERR_PANIC), || {
+        let mut doc = HwpDoc::open(bytes).map_err(|_| HWP_ERR_REOPEN)?;
+        doc.reorder_pages(&starts, &order).map_err(|e| match e {
+            ReorderError::Argument(_) => HWP_ERR_ARGUMENT,
+            ReorderError::Joined(_) => HWP_ERR_JOINED,
+            ReorderError::Unsupported(_) => HWP_ERR_UNSUPPORTED,
+        })?;
+        doc.save_verified(doc.source_format()).map_err(|e| save_code(&e))
+    });
+    match made {
+        Ok(bytes) => {
+            let boxed = bytes.into_boxed_slice();
+            *out_len = boxed.len();
+            *out_err = HWP_OK;
+            Box::into_raw(boxed) as *mut u8
+        }
+        Err(code) => {
+            *out_err = code;
+            ptr::null_mut()
+        }
+    }
+}
+
+fn save_code(error: &SaveError) -> i32 {
+    match error {
+        SaveError::Serialize(_) => HWP_ERR_SERIALIZE,
+        SaveError::Reopen(_) => HWP_ERR_REOPEN,
+        SaveError::Mismatch(_) => HWP_ERR_MISMATCH,
+    }
+}
+
 /// 문서 바이트에서 본문 텍스트(UTF-8, NUL 없음)를 뽑는다. Spotlight 색인용.
 /// `max_bytes`(0이면 제한 없음)를 넘으면 글자 경계에서 자른다. 실패하거나 글자가 없으면 NULL.
 /// hwp_bytes_free(ptr, *out_len)으로 해제.
@@ -202,7 +268,7 @@ pub unsafe extern "C" fn hwp_string_free(s: *mut c_char) {
 }
 
 /// # Safety
-/// hwp_save_verified·hwp_extract_text가 돌려준 포인터와 그때의 길이이거나 NULL.
+/// hwp_save_verified·hwp_extract_text·hwp_reorder_pages가 돌려준 포인터와 그때의 길이이거나 NULL.
 #[no_mangle]
 pub unsafe extern "C" fn hwp_bytes_free(p: *mut u8, len: usize) {
     if !p.is_null() {
