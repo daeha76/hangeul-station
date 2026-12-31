@@ -110,7 +110,24 @@ final class HwpFileDocument: NSDocument {
         #if DEBUG
         if FreezeTest.enabled { return false } // 멈춤 점검은 열자마자 글자를 친다
         #endif
-        return dataToLoad != nil
+        return dataToLoad != nil && !opensForEditing
+    }
+    private var opensForEditing = false
+
+    /// 문서 묶음의 "수정하기": 넘겨보기를 거치지 않고 바로 수정 화면으로 연다. 이미 열려 있으면 그 창을 앞으로.
+    static func openForEditing(_ url: URL) {
+        let controller = NSDocumentController.shared
+        controller.openDocument(withContentsOf: url, display: false) { document, alreadyOpen, error in
+            if let error { NSApplication.shared.presentError(error) }
+            guard let document = document as? HwpFileDocument else { return }
+            if document.windowControllers.isEmpty {
+                document.opensForEditing = true
+                document.makeWindowControllers()
+            } else if alreadyOpen, document.isReading {
+                document.toggleReader(nil)
+            }
+            document.showWindows()
+        }
     }
     private var isReading = false
 

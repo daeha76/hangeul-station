@@ -48,6 +48,7 @@ enum MainMenu {
         let menu = NSMenu(title: "파일")
         menu.addItem(item("새 문서", #selector(NSDocumentController.newDocument(_:)), "n"))
         menu.addItem(item("열기…", #selector(NSDocumentController.openDocument(_:)), "o"))
+        menu.addItem(item("문서 묶음 열기…", #selector(AppDelegate.openBinder(_:)), "o", [.command, .shift]))
         menu.addItem(.separator())
         menu.addItem(item("닫기", #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(item("저장", #selector(NSDocument.save(_:)), "s"))

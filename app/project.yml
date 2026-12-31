@@ -28,6 +28,8 @@ settings:
 packages:
   HwpKit:
     path: HwpKit
+  BinderKit:
+    path: BinderKit
   # 자동 업데이트(DMG판 전용). 앱스토어판(OpenHWP 타깃)에는 링크하지 않는다
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -73,6 +75,7 @@ targetTemplates:
           destination: wrapper
           subpath: Contents/Library/Spotlight
       - package: HwpKit
+      - package: BinderKit
     settings:
       base:
         PRODUCT_NAME: HangeulStation          # 앱 이름 한글스테이션(Hangeul Station), 대하 결정 2026-12-30(0.21.27까지는 한지). 표시 이름은 Info.plist·InfoPlist.strings

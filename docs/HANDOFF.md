@@ -17,6 +17,8 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 |---|---|
 | `core/` | Rust 코어(검증 저장, C FFI). `cargo test` |
 | `app/HwpKit/` | Swift 패키지(코어 연결, Quick Look HTML). `cargo build --release`(core) 뒤 `swift test` |
+| `app/BinderKit/` | 문서 묶음의 순서 규칙과 순서 파일 형식(화면 없음). `swift test` |
+| `app/OpenHWP/Binder/` | 문서 묶음(파일 > 문서 묶음 열기… ⇧⌘O). 묶음 = 실제 폴더이고 순서만 폴더 안 `.hangeul-station-binder.json`에 적는다. 쪽 그림은 화면에 안 띄운 편집기 하나로 인쇄 경로(print.pages → PagePDFRenderer)를 돌려 만든 PDF라 따로 인쇄한 모양과 같다. 쪽 순서는 보기·PDF·인쇄에만 쓰고 HWP 원본은 고치지 않는다. 메모는 넣지 않는다 |
 | `app/` | XcodeGen 프로젝트. `xcodegen && xcodebuild -project OpenHWP.xcodeproj -scheme OpenHWP -configuration Release build` |
 | `web/build.sh` | rhwp-studio 0.9.2 sparse 체크아웃 → `web/patches/*.patch` 적용 → 오프라인 묶음 `web/dist` |
 | `web/patches/0001-…` | 한컴 원래 단축키(데스크톱 앱 전용) |
@@ -40,6 +42,7 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 | `web/patches/0050-…` | 넘겨보기(읽기 화면, 다큐웍스식 보기 1단계): 있는 파일은 넘겨보기로, 새 문서는 수정 화면으로 연다. 쪽 그림은 인쇄와 같은 SVG(`src/reader/`), 가까운 쪽만 그린다. 앱은 문서 시작 전에 `<html data-reader="opening">` 을 찍고(StudioBridge) 요청 `reader {open}` 으로 바꾼다(보기 메뉴 ⌥⌘E). |
 | `web/tools/reader-check.mjs` | 넘겨보기 브라우저 점검 25항목(`web/build.sh` 뒤 `node web/tools/reader-check.mjs [스크린샷 폴더]`) |
 | `app/tools/reader-check.sh` | 개발용 빌드로 넘겨보기 점검 8항목(숨긴 채·점검 전용 저장소) |
+| `app/tools/binder-check.sh` | 개발용 빌드로 문서 묶음 점검(숨긴 채·점검 전용 저장소, 오픈소스 샘플 폴더) |
 | `web/tools/table-tools-check.mjs` | 0013·0014·0018 기능 브라우저 점검 24항목(되돌리기·hwp 다시 열기 포함) |
 | `web/tools/table-resize-check.mjs` | 나눈 셀·합친 셀 표에서 셀 하나 크기 조절 무작위 점검 + 되돌리기(실행법은 hancom-keys-check 와 같음) |
 | `web/tools/table-full-check.mjs` | 표 기능 전체 점검 45항목(만들기·이동/입력·높이·셀 블록·크기·줄/칸·합치기/나누기·표 나누기/붙이기·캡션·지우기·속성 창·계산·연속 되돌리기·hwp/hwpx 저장 후 다시 열기). 점검 브라우저는 `--disable-frame-rate-limit` 필수(없으면 이 Mac 에서 화면 갱신이 멈춰 셀 주소 점검 등이 실패) |

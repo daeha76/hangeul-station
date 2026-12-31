@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    @objc func openBinder(_ sender: Any?) { BinderDocument.chooseFolder() }
+
     /// 앱 정보 창: 엔진 출처와 상표 안내 (rhwp README와 같은 방식)
     @objc func showAbout(_ sender: Any?) {
         let credits = """
