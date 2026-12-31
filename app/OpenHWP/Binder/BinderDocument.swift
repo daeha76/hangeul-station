@@ -1,5 +1,5 @@
 // 문서 묶음 = 맥의 실제 폴더. 폴더 안 HWP·HWPX를 한 권처럼 이어 보고, 순서를 바꾸고, 한 번에 PDF·인쇄로 뽑는다.
-// 비유: 서류철. 서류는 폴더에 그대로 있고, 앱은 차례표(BinderOrder)만 적는다. 문서 내용은 고치지 않는다.
+// 비유: 서류철. 서류는 폴더에 그대로 있고, 앱은 차례표(BinderOrder)만 적는다. 문서 내용은 사용자가 바꾼 순서로 저장할 때(BinderReorder)만 고친다.
 import AppKit
 import BinderKit
 import PDFKit
