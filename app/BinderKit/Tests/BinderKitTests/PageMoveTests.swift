@@ -47,3 +47,10 @@ private func move(_ order: [Int], _ positions: [Int], to target: Int, _ continue
     let m = move([1, 2, 3], [1], to: 2, [2, 3])
     #expect(m.after == [1, 2, 3] && m.broken.isEmpty)
 }
+
+@Test func 끊어_둔_쪽을_저장할_때는_다시_붙인다() {
+    #expect(PageJoin.joined([10, 1, 2, 3, 4, 5, 6, 7, 8, 9], continued: [2, 10]) == [9, 10, 1, 2, 3, 4, 5, 6, 7, 8])
+    #expect(PageJoin.joined([1, 3, 4, 5, 2], continued: [3]) == [1, 4, 5, 2, 3]) // 앞 글을 뒤로 보냈으면 뒤로
+    #expect(PageJoin.joined([4, 1, 2, 3], continued: [3]) == [4, 1, 2, 3]) // 끊긴 곳이 없으면 그대로
+    #expect(PageJoin.joined([2, 1, 3], continued: [2, 3]) == [1, 2, 3]) // 전체가 한 덩어리
+}

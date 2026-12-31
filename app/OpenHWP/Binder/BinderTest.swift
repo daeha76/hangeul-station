@@ -113,6 +113,8 @@ enum BinderTest {
         check("고친 문서를 다시 그림", pledge.pages.first !== before && pledge.pages.count == apply.pages.count, "\(pledge.pages.count)쪽")
         check("고친 표시가 남지 않음", !binder.isDocumentEdited)
 
+        await checkSaving(binder, window, linked: apply, plain: plan, wait: wait, check: check)
+
         // 수정하기: 넘겨보기를 거치지 않고 수정 화면
         binder.edit(apply)
         var opened: HwpFileDocument? { NSDocumentController.shared.documents.compactMap { $0 as? HwpFileDocument }.first }
@@ -124,6 +126,77 @@ enum BinderTest {
 
         print("[binder] \(failures == 0 ? "모두 통과" : "실패 \(failures)")"); fflush(stdout)
         exit(failures == 0 ? 0 : 1)
+    }
+
+    /// 바꾼 순서로 한글 문서 저장: 사본, 원본에 덮어쓰기, 거절
+    private static func checkSaving(_ binder: BinderDocument, _ window: NSWindow, linked: BinderItem, plain: BinderItem,
+                                    wait: (Double, () -> Bool) async -> Void, check: (String, Bool, String) -> Void) async {
+        var notices: [String] = []
+        var asked: BinderReorder?
+        let askInWindow = binder.askSave
+        binder.onNotice = { notices.append($0) }
+        // 자동 번호(1. 가. 나.)는 새 순서로 다시 매겨지므로 빼고 본다
+        func texts(_ pages: [PDFPage?]) -> [String] {
+            pages.map { ($0?.string ?? "").replacing(/[가-하]\./, with: "").filter(\.isLetter) }
+        }
+        guard let folder = binder.fileURL else { return }
+
+        // 신청서(HWPX)는 [10, 1…9]로 끊어 두었다 → 9·10쪽을 붙여 저장한다
+        let original = try? Data(contentsOf: linked.url), copy = folder.appendingPathComponent("순서 바꾼 신청서.hwpx")
+        binder.askSave = { asked = $0; return .copy(copy) }
+        await binder.saveReordered(linked)
+        let expected = [9, 10] + Array(1...8)
+        check("이어진 쪽을 붙여 사본으로 저장", asked?.rejoined == true && asked?.order == expected && asked?.pageCountChanged == false,
+              "\(asked?.order ?? []) \(notices)")
+        check("본문이 그대로", asked?.bodyChanged == [], asked?.summary.replacingOccurrences(of: "\n\n", with: " / ") ?? "")
+        check("원본은 그대로", original != nil && (try? Data(contentsOf: linked.url)) == original, "")
+        await wait(60) { binder.items.contains { $0.file == copy.lastPathComponent && !$0.isWaiting } }
+        let made = binder.items.first { $0.file == copy.lastPathComponent }
+        let old = Dictionary(uniqueKeysWithValues: linked.pages.map { ($0.number, $0.pdf) })
+        check("사본의 쪽이 새 순서대로", texts(made?.pages.map(\.pdf) ?? []) == texts(expected.map { old[$0] }), "\(made?.pages.count ?? -1)쪽")
+        check("묶음 폴더에 저장한 사본은 빼 둠", made?.excluded == true && notices.count == 1, "\(notices)")
+
+        // 계획표(HWP)는 마지막 쪽을 맨 앞으로 옮겨 원본에 덮어쓴다
+        let last = plain.pages.count, before = plain.pages.map(\.pdf)
+        binder.movePages(of: plain, [plain.pages[last - 1]], to: 0)
+        binder.askSave = askInWindow // 실제 창으로 묻고 취소를 누른다
+        let untouched = try? Data(contentsOf: plain.url)
+        let saving = Task { await binder.saveReordered(plain) }
+        await wait(60) { window.attachedSheet != nil }
+        let buttons = window.attachedSheet.map(Self.buttonTitles) ?? []
+        check("저장할 곳을 물음", Set(buttons) == ["사본으로 저장…", "원본에 덮어쓰기", "취소"], "\(buttons)")
+        if let sheet = window.attachedSheet {
+            window.endSheet(sheet, returnCode: .alertThirdButtonReturn)
+        }
+        await saving.value
+        check("취소하면 저장하지 않음", (try? Data(contentsOf: plain.url)) == untouched && binder.hasCustomPages(plain), "")
+        binder.askSave = { asked = $0; return .original }
+        await binder.saveReordered(plain)
+        // 6쪽(사업추진 내용)이 앞으로 오면 번호가 이어지던 쪽만 달라지고, 표지와 목차는 그대로여야 한다
+        check("본문이 달라진 쪽만 알림", asked.map { !$0.bodyChanged.contains(2) && !$0.bodyChanged.contains(3) } == true, "\(asked?.bodyChanged ?? [])")
+        check("원본에 덮어쓰기", (try? Data(contentsOf: plain.url)) == asked?.bytes && !binder.hasCustomPages(plain),
+              asked?.summary.replacingOccurrences(of: "\n\n", with: " / ") ?? "\(notices)")
+        check("덮어쓴 쪽이 새 순서대로", texts(plain.pages.map(\.pdf)) == texts([before[last - 1]] + before.dropLast()), "")
+        let kept = NSFileVersion.otherVersionsOfItem(at: plain.url) ?? []
+        check("덮어쓰기 전 내용이 이전 버전으로 남음", kept.contains { (try? Data(contentsOf: $0.url)) == untouched }, "\(kept.count)개")
+        binder.undoOrder()
+        check("덮어쓴 뒤 되돌리기가 쪽을 섞지 않음", !binder.hasCustomPages(plain), "\(plain.pages.map(\.number))")
+
+        // 저장하는 사이 다른 앱이 고친 문서는 덮어쓰지 않는다
+        binder.movePages(of: plain, [plain.pages[last - 1]], to: 0)
+        let foreign = original ?? Data()
+        binder.askSave = { made in
+            try? foreign.write(to: made.item.url)
+            return .original
+        }
+        await binder.saveReordered(plain)
+        check("그사이 바뀐 문서는 덮어쓰지 않음", (try? Data(contentsOf: plain.url)) == foreign && notices.count == 2, notices.last ?? "")
+        await wait(60) { !binder.items.contains(where: \.isWaiting) }
+    }
+
+    private static func buttonTitles(_ window: NSWindow) -> [String] {
+        func buttons(_ view: NSView) -> [NSButton] { ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap(buttons) }
+        return window.contentView.map(buttons)?.map(\.title).filter { !$0.isEmpty } ?? []
     }
 
     private static func snapshot(_ window: NSWindow) async {

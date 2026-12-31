@@ -127,7 +127,8 @@ final class BinderSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     private func fill(_ cell: BinderCell, with row: Any) {
         if let item = row as? BinderItem {
             let detail: String
-            if item.excluded { detail = "묶음에서 뺌" }
+            if item.isReordering { detail = "바꾼 순서로 만드는 중…" }
+            else if item.excluded { detail = "묶음에서 뺌" }
             else if let failure = item.failure { detail = failure }
             else if item.isWaiting, item.pages.isEmpty { detail = "여는 중…" }
             else { detail = "\(item.pages.count)쪽" + (binder.hasCustomPages(item) ? " · 쪽 순서 바꿈" : "") }
@@ -243,6 +244,7 @@ final class BinderSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
             add("자리 정해 옮기기…", #selector(moveToPlace(_:)))
             if items.contains(where: { !$0.excluded }) { add("묶음에서 빼기", #selector(exclude(_:))) }
             if items.contains(where: \.excluded) { add("묶음에 다시 넣기", #selector(include(_:))) }
+            if items.count == 1, binder.canSaveReordered(items[0]) { add("바꾼 순서로 한글 문서 저장…", #selector(saveReordered(_:))) }
             if items.contains(where: binder.hasCustomPages) { add("쪽 순서 원래대로", #selector(resetPages(_:))) }
             menu.addItem(.separator())
             add("Finder에서 보기", #selector(reveal(_:)))
@@ -255,6 +257,7 @@ final class BinderSidebar: NSViewController, NSOutlineViewDataSource, NSOutlineV
     @objc private func editTarget(_ sender: Any?) { targetItems.first.map(binder.edit) }
     @objc private func exclude(_ sender: Any?) { targetItems.forEach { binder.setExcluded(true, $0) } }
     @objc private func include(_ sender: Any?) { targetItems.forEach { binder.setExcluded(false, $0) } }
+    @objc private func saveReordered(_ sender: Any?) { targetItems.first.map { item in Task { await binder.saveReordered(item) } } }
     @objc private func resetPages(_ sender: Any?) { targetItems.forEach(binder.resetPages) }
     @objc private func reveal(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting(targetItems.map(\.url)) }
 

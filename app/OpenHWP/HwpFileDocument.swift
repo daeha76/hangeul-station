@@ -307,11 +307,7 @@ final class HwpFileDocument: NSDocument {
         do {
             let bytes = try data(ofType: typeName)
             if fm.fileExists(atPath: url.path) {
-                let dir = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
-                defer { try? fm.removeItem(at: dir) }
-                let temp = dir.appendingPathComponent(url.lastPathComponent)
-                try bytes.write(to: temp)
-                _ = try fm.replaceItemAt(url, withItemAt: temp)
+                try Self.replace(url, with: bytes)
             } else {
                 try bytes.write(to: url) // 새 파일: 덮어쓸 원본이 없다
             }
@@ -322,6 +318,15 @@ final class HwpFileDocument: NSDocument {
             #endif
             completion(error)
         }
+    }
+
+    static func replace(_ url: URL, with bytes: Data) throws {
+        let fm = FileManager.default
+        let dir = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        defer { try? fm.removeItem(at: dir) }
+        let temp = dir.appendingPathComponent(url.lastPathComponent)
+        try bytes.write(to: temp)
+        _ = try fm.replaceItemAt(url, withItemAt: temp)
     }
 
     override func data(ofType typeName: String) throws -> Data {

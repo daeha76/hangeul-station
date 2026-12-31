@@ -37,7 +37,9 @@ impl fmt::Display for ReorderError {
         match self {
             ReorderError::Argument(m) => write!(f, "쪽 순서가 문서와 맞지 않아요: {m}"),
             ReorderError::Joined(m) => write!(f, "이어진 내용을 떼어 옮길 수 없어요: {m}"),
-            ReorderError::Unsupported(m) => write!(f, "이 문서는 쪽 순서를 바꿔 저장할 수 없어요: {m}"),
+            ReorderError::Unsupported(m) => {
+                write!(f, "이 문서는 쪽 순서를 바꿔 저장할 수 없어요: {m}")
+            }
         }
     }
 }
@@ -45,7 +47,11 @@ impl fmt::Display for ReorderError {
 impl HwpDoc {
     /// `order[i]` = 새 i번째 자리에 올 원래 쪽(0부터). `starts[p]` = 원래 p쪽이 시작하는 문단.
     /// 실패하면 문서는 그대로다.
-    pub fn reorder_pages(&mut self, starts: &[PageStart], order: &[usize]) -> Result<(), ReorderError> {
+    pub fn reorder_pages(
+        &mut self,
+        starts: &[PageStart],
+        order: &[usize],
+    ) -> Result<(), ReorderError> {
         let runs = runs_of(order, starts.len())?;
         let original = self.core.document().clone();
         check_starts(starts, &original.sections)?;
@@ -70,20 +76,32 @@ impl HwpDoc {
     /// 정보를 채우는 규칙), 앞으로의 비교 기준을 파일에서 연 쪽으로 맞춘다.
     fn reopened(&self) -> Result<DocumentCore, ReorderError> {
         let failed = |message: String| ReorderError::Unsupported(message);
-        let bytes = self.serialize(self.source).map_err(|e| failed(e.to_string()))?;
+        let bytes = self
+            .serialize(self.source)
+            .map_err(|e| failed(e.to_string()))?;
         let core = DocumentCore::from_bytes(&bytes).map_err(|e| failed(e.to_string()))?;
         match crate::first_diff(&crate::fingerprint(&self.core), &crate::fingerprint(&core)) {
-            Some((section, para)) => Err(failed(format!("다시 연 문서의 구역 {section} 문단 {para}이 달라요"))),
+            Some((section, para)) => Err(failed(format!(
+                "다시 연 문서의 구역 {section} 문단 {para}이 달라요"
+            ))),
             None => Ok(core),
         }
     }
 
-    fn reorder(&mut self, starts: &[PageStart], runs: &[(usize, usize)]) -> Result<(), ReorderError> {
+    fn reorder(
+        &mut self,
+        starts: &[PageStart],
+        runs: &[(usize, usize)],
+    ) -> Result<(), ReorderError> {
         // 새 순서에서 묶음이 시작하는 곳만 자른다. 0쪽 앞은 문서의 처음이라 자를 것이 없다.
         let mut cuts: Vec<PageStart> = Vec::new();
         for &(first, _) in runs.iter().filter(|run| run.0 > 0) {
             if starts[first] == starts[first - 1] {
-                return Err(ReorderError::Joined(format!("{}쪽과 {}쪽", first, first + 1)));
+                return Err(ReorderError::Joined(format!(
+                    "{}쪽과 {}쪽",
+                    first,
+                    first + 1
+                )));
             }
             cuts.push(starts[first]);
         }
@@ -92,7 +110,19 @@ impl HwpDoc {
         let sections = &self.core.document().sections;
         let wanted: Vec<Inherited> = runs
             .iter()
-            .map(|&(first, _)| Inherited::before(sections, if first == 0 { PageStart { section: 0, para: 0 } } else { starts[first] }))
+            .map(|&(first, _)| {
+                Inherited::before(
+                    sections,
+                    if first == 0 {
+                        PageStart {
+                            section: 0,
+                            para: 0,
+                        }
+                    } else {
+                        starts[first]
+                    },
+                )
+            })
             .collect();
 
         // 뒤에서부터 나누면 앞쪽 자리가 밀리지 않는다
@@ -100,7 +130,11 @@ impl HwpDoc {
             self.split(*cut)?;
         }
         let section_of = |start: PageStart| {
-            start.section + cuts.iter().filter(|cut| cut.para > 0 && **cut <= start).count()
+            start.section
+                + cuts
+                    .iter()
+                    .filter(|cut| cut.para > 0 && **cut <= start)
+                    .count()
         };
         let mut document = self.core.document().clone();
         let total = document.sections.len();
@@ -108,12 +142,23 @@ impl HwpDoc {
         let mut edges: Vec<usize> = cuts.iter().map(|cut| section_of(*cut)).collect();
         edges.insert(0, 0);
         edges.push(total);
-        let mut pool: Vec<Option<Section>> = std::mem::take(&mut document.sections).into_iter().map(Some).collect();
+        let mut pool: Vec<Option<Section>> = std::mem::take(&mut document.sections)
+            .into_iter()
+            .map(Some)
+            .collect();
         let mut carried = Inherited::default();
         let numbers = StartNumbers::take(pool[0].as_mut().expect("첫 구역"));
         for (run, wanted) in runs.iter().zip(&wanted) {
-            let first = if run.0 == 0 { 0 } else { section_of(starts[run.0]) };
-            let end = edges[edges.iter().position(|&edge| edge == first).expect("묶음 경계") + 1];
+            let first = if run.0 == 0 {
+                0
+            } else {
+                section_of(starts[run.0])
+            };
+            let end = edges[edges
+                .iter()
+                .position(|&edge| edge == first)
+                .expect("묶음 경계")
+                + 1];
             for (index, slot) in pool[first..end].iter_mut().enumerate() {
                 let mut section = slot.take().expect("구역은 한 번만 옮긴다");
                 if index == 0 {
@@ -133,26 +178,44 @@ impl HwpDoc {
     fn split(&mut self, at: PageStart) -> Result<(), ReorderError> {
         let document = self.core.document_mut();
         let section = &mut document.sections[at.section];
-        if section.section_def.master_pages.iter().any(|page| page.is_extension) {
-            return Err(ReorderError::Unsupported("마지막 쪽이나 한 쪽에만 쓰는 바탕쪽이 있어요".into()));
+        if section
+            .section_def
+            .master_pages
+            .iter()
+            .any(|page| page.is_extension)
+        {
+            return Err(ReorderError::Unsupported(
+                "마지막 쪽이나 한 쪽에만 쓰는 바탕쪽이 있어요".into(),
+            ));
         }
         // 구역이 바뀌면 새 쪽에서 시작한다. 쪽 나누기를 남겨 두면 빈 쪽이 하나 생긴다.
         let para = &mut section.paragraphs[at.para];
-        if matches!(para.column_type, ColumnBreakType::Page | ColumnBreakType::Column) {
+        if matches!(
+            para.column_type,
+            ColumnBreakType::Page | ColumnBreakType::Column
+        ) {
             para.column_type = ColumnBreakType::None;
             para.raw_break_type = 0;
             para.page_break_synthesized = false;
         }
         let before = section.paragraphs.len();
         let above = usize::from(section.paragraphs[at.para].para_shape_id);
-        let above = document.doc_info.para_shapes.get(above).map_or(0, |shape| shape.spacing_before);
+        let above = document
+            .doc_info
+            .para_shapes
+            .get(above)
+            .map_or(0, |shape| shape.spacing_before);
         let lines = page_top_lines(&section.paragraphs, at.para, above);
         self.core
             .split_section_native(at.section, at.para, 0)
             .map_err(|e| ReorderError::Unsupported(e.to_string()))?;
         let sections = &mut self.core.document_mut().sections;
-        if sections[at.section].paragraphs.len() != at.para || sections[at.section + 1].paragraphs.len() != before - at.para {
-            return Err(ReorderError::Unsupported("구역을 문단 사이에서 나누지 못했어요".into()));
+        if sections[at.section].paragraphs.len() != at.para
+            || sections[at.section + 1].paragraphs.len() != before - at.para
+        {
+            return Err(ReorderError::Unsupported(
+                "구역을 문단 사이에서 나누지 못했어요".into(),
+            ));
         }
         if let Some(lines) = lines {
             restore_lines(&mut sections[at.section + 1].paragraphs, lines);
@@ -173,7 +236,9 @@ impl HwpDoc {
             def.first_page_fill = false;
         });
         if partial {
-            return Err(ReorderError::Unsupported("첫 쪽에만 보이는 쪽 테두리나 배경이 있어요".into()));
+            return Err(ReorderError::Unsupported(
+                "첫 쪽에만 보이는 쪽 테두리나 배경이 있어요".into(),
+            ));
         }
         Ok(())
     }
@@ -185,14 +250,22 @@ impl HwpDoc {
 /// 쪽 맨 위 문단의 첫 줄은 문단 위 간격(`spacing`, 두 배로 저장된 값)만큼만 내려온다.
 fn page_top_lines(paragraphs: &[Paragraph], at: usize, spacing: i32) -> Option<Vec<Paragraph>> {
     let top = paragraphs[at].line_segs.first()?.vertical_pos;
-    let above = paragraphs[..at].iter().rev().find_map(|para| para.line_segs.last())?.vertical_pos;
+    let above = paragraphs[..at]
+        .iter()
+        .rev()
+        .find_map(|para| para.line_segs.last())?
+        .vertical_pos;
     (top < above || top == spacing / 2).then(|| paragraphs[at..].to_vec())
 }
 
 fn restore_lines(paragraphs: &mut [Paragraph], saved: Vec<Paragraph>) {
     for (index, (para, saved)) in paragraphs.iter_mut().zip(saved).enumerate() {
         // 첫 문단은 앞에 구역·단 정의가 들어가 그만큼 글자 자리가 밀렸다(첫 줄은 문단 처음에 붙어 있다)
-        let pushed = if index == 0 { para.char_count.saturating_sub(saved.char_count) } else { 0 };
+        let pushed = if index == 0 {
+            para.char_count.saturating_sub(saved.char_count)
+        } else {
+            0
+        };
         para.line_segs = saved.line_segs;
         for line in para.line_segs.iter_mut().filter(|line| line.text_start > 0) {
             line.text_start += pushed;
@@ -207,7 +280,9 @@ fn runs_of(order: &[usize], count: usize) -> Result<Vec<(usize, usize)>, Reorder
     let mut sorted = order.to_vec();
     sorted.sort_unstable();
     if count == 0 || !sorted.iter().copied().eq(0..count) {
-        return Err(ReorderError::Argument("모든 쪽이 한 번씩 있어야 해요".into()));
+        return Err(ReorderError::Argument(
+            "모든 쪽이 한 번씩 있어야 해요".into(),
+        ));
     }
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for &page in order {
@@ -220,9 +295,15 @@ fn runs_of(order: &[usize], count: usize) -> Result<Vec<(usize, usize)>, Reorder
 }
 
 fn check_starts(starts: &[PageStart], sections: &[Section]) -> Result<(), ReorderError> {
-    let inside = |start: &PageStart| sections.get(start.section).is_some_and(|s| start.para < s.paragraphs.len());
+    let inside = |start: &PageStart| {
+        sections
+            .get(start.section)
+            .is_some_and(|s| start.para < s.paragraphs.len())
+    };
     if !starts.iter().all(inside) || starts.windows(2).any(|pair| pair[0] > pair[1]) {
-        return Err(ReorderError::Argument("쪽이 시작하는 자리가 문서와 달라요".into()));
+        return Err(ReorderError::Argument(
+            "쪽이 시작하는 자리가 문서와 달라요".into(),
+        ));
     }
     Ok(())
 }
@@ -234,7 +315,11 @@ fn check_fields(sections: &[Section], cuts: &[PageStart]) -> Result<(), ReorderE
         for (para, paragraph) in body.paragraphs.iter().enumerate() {
             let here = PageStart { section, para };
             for end in &paragraph.orphan_field_ends {
-                let Some(at) = open.iter().rposition(|(id, _)| *id == end.begin_id_ref).or(open.len().checked_sub(1)) else {
+                let Some(at) = open
+                    .iter()
+                    .rposition(|(id, _)| *id == end.begin_id_ref)
+                    .or(open.len().checked_sub(1))
+                else {
                     continue;
                 };
                 let (_, begin) = open.remove(at);
@@ -244,7 +329,11 @@ fn check_fields(sections: &[Section], cuts: &[PageStart]) -> Result<(), ReorderE
             }
             for (index, control) in paragraph.controls.iter().enumerate() {
                 if let Control::Field(field) = control {
-                    if !paragraph.field_ranges.iter().any(|range| range.control_idx == index) {
+                    if !paragraph
+                        .field_ranges
+                        .iter()
+                        .any(|range| range.control_idx == index)
+                    {
                         open.push((field.field_id, here));
                     }
                 }
@@ -273,7 +362,9 @@ impl Inherited {
             state.pass(section);
         }
         let section = &sections[at.section];
-        section.paragraphs[..at.para].iter().for_each(|para| state.read(para));
+        section.paragraphs[..at.para]
+            .iter()
+            .for_each(|para| state.read(para));
         if at.para > 0 {
             state.read_master(&section.section_def);
         }
@@ -290,7 +381,9 @@ impl Inherited {
         // 같은 문단에서는 홀수·짝수 정의가 양쪽 정의보다 앞선다
         for both in [true, false] {
             for control in &found {
-                let Some((kind, apply)) = running_kind(control) else { continue };
+                let Some((kind, apply)) = running_kind(control) else {
+                    continue;
+                };
                 if (apply == Apply::Both) != both {
                     continue;
                 }
@@ -327,7 +420,13 @@ fn running_controls(para: &Paragraph) -> Vec<&Control> {
         match control {
             Control::Header(_) | Control::Footer(_) => found.push(control),
             Control::Table(table) => {
-                found.extend(table.cells.iter().flat_map(|cell| &cell.paragraphs).flat_map(running_controls));
+                found.extend(
+                    table
+                        .cells
+                        .iter()
+                        .flat_map(|cell| &cell.paragraphs)
+                        .flat_map(running_controls),
+                );
             }
             _ => {}
         }
@@ -349,33 +448,55 @@ fn same<T: fmt::Debug>(a: &T, b: &T) -> bool {
 
 /// 옮긴 묶음의 첫 구역이 원래 물려받던 것(`wanted`)을 새 자리에서도 갖게 한다.
 /// 새 자리에서 물려받을 것(`carried`)과 같으면 아무것도 적지 않는다.
-fn hand_over(section: &mut Section, carried: &Inherited, wanted: &Inherited) -> Result<(), ReorderError> {
+fn hand_over(
+    section: &mut Section,
+    carried: &Inherited,
+    wanted: &Inherited,
+) -> Result<(), ReorderError> {
     let mut own = Inherited::default();
     own.read_master(&section.section_def);
-    if (0..2).any(|side| own.master[side].is_none() && carried.master[side] != wanted.master[side]) {
-        return Err(ReorderError::Unsupported("앞 구역에서 이어받는 바탕쪽이 있어요".into()));
+    if (0..2).any(|side| own.master[side].is_none() && carried.master[side] != wanted.master[side])
+    {
+        return Err(ReorderError::Unsupported(
+            "앞 구역에서 이어받는 바탕쪽이 있어요".into(),
+        ));
     }
-    let Some(first) = section.paragraphs.first_mut() else { return Ok(()) };
+    let Some(first) = section.paragraphs.first_mut() else {
+        return Ok(());
+    };
     own.read(first);
     let mut added: Vec<Control> = Vec::new();
     for kind in 0..2 {
         if same(&carried.running[kind], &wanted.running[kind]) {
             continue;
         }
-        let needed: Vec<usize> = (0..2).filter(|&side| own.running[kind][side].is_none()).collect();
+        let needed: Vec<usize> = (0..2)
+            .filter(|&side| own.running[kind][side].is_none())
+            .collect();
         if needed.len() == 2 && same(&wanted.running[kind][0], &wanted.running[kind][1]) {
-            added.extend(running_for(&wanted.running[kind][0], &carried.running[kind], Apply::Both));
+            added.extend(running_for(
+                &wanted.running[kind][0],
+                &carried.running[kind],
+                Apply::Both,
+            ));
         } else {
             for side in needed {
                 let apply = if side == 0 { Apply::Odd } else { Apply::Even };
-                added.extend(running_for(&wanted.running[kind][side], &carried.running[kind], apply));
+                added.extend(running_for(
+                    &wanted.running[kind][side],
+                    &carried.running[kind],
+                    apply,
+                ));
             }
         }
     }
     if own.number.is_none() && !same(&carried.number, &wanted.number) {
         // 원래 쪽 번호가 없던 쪽이면 위치 0(없음)으로 앞 구역의 설정을 끊는다
         let position = wanted.number.clone().or_else(|| {
-            carried.number.clone().map(|number| PageNumberPos { position: 0, ..number })
+            carried.number.clone().map(|number| PageNumberPos {
+                position: 0,
+                ..number
+            })
         });
         added.extend(position.map(Control::PageNumberPos));
     }
@@ -390,18 +511,39 @@ fn hand_over(section: &mut Section, carried: &Inherited, wanted: &Inherited) -> 
 }
 
 /// 원래 보이던 머리말을 `apply` 쪽에 쓰게 한 사본. 원래 없었으면 앞 구역 것을 끊는 빈 머리말.
-fn running_for(wanted: &Option<Control>, carried: &[Option<Control>; 2], apply: Apply) -> Option<Control> {
+fn running_for(
+    wanted: &Option<Control>,
+    carried: &[Option<Control>; 2],
+    apply: Apply,
+) -> Option<Control> {
     let blank = wanted.is_none();
-    let mut control = wanted.clone().or_else(|| carried.iter().flatten().next().cloned())?;
+    let mut control = wanted
+        .clone()
+        .or_else(|| carried.iter().flatten().next().cloned())?;
     let (apply_to, attr, paragraphs) = match &mut control {
-        Control::Header(header) => (&mut header.apply_to, &mut header.raw_attr, &mut header.paragraphs),
-        Control::Footer(footer) => (&mut footer.apply_to, &mut footer.raw_attr, &mut footer.paragraphs),
+        Control::Header(header) => (
+            &mut header.apply_to,
+            &mut header.raw_attr,
+            &mut header.paragraphs,
+        ),
+        Control::Footer(footer) => (
+            &mut footer.apply_to,
+            &mut footer.raw_attr,
+            &mut footer.paragraphs,
+        ),
         _ => return None,
     };
     *apply_to = apply;
-    *attr = (*attr & !0x3) | match apply { Apply::Both => 0, Apply::Even => 1, Apply::Odd => 2 };
+    *attr = (*attr & !0x3)
+        | match apply {
+            Apply::Both => 0,
+            Apply::Even => 1,
+            Apply::Odd => 2,
+        };
     if blank {
-        let empty = paragraphs.first().map_or_else(Paragraph::new_empty, Paragraph::new_empty_like);
+        let empty = paragraphs
+            .first()
+            .map_or_else(Paragraph::new_empty, Paragraph::new_empty_like);
         *paragraphs = vec![empty];
     }
     Some(control)
@@ -423,8 +565,12 @@ fn insert_after_definitions(para: &mut Paragraph, control: Control) {
         }
     };
     para.char_offsets.iter_mut().for_each(|at| *at += UNITS);
-    para.char_shapes.iter_mut().for_each(|shape| push(&mut shape.start_pos, true));
-    para.line_segs.iter_mut().for_each(|line| push(&mut line.text_start, true));
+    para.char_shapes
+        .iter_mut()
+        .for_each(|shape| push(&mut shape.start_pos, true));
+    para.line_segs
+        .iter_mut()
+        .for_each(|line| push(&mut line.text_start, true));
     for tag in &mut para.range_tags {
         push(&mut tag.start, false);
         push(&mut tag.end, false);
@@ -452,7 +598,10 @@ fn insert_after_definitions(para: &mut Paragraph, control: Control) {
 /// 구역 정의는 구역과 첫 문단의 컨트롤 두 곳에 있다. 저장은 컨트롤을, 화면은 구역을 읽는다.
 fn edit_definition(section: &mut Section, mut edit: impl FnMut(&mut SectionDef)) {
     edit(&mut section.section_def);
-    let controls = section.paragraphs.first_mut().map(|para| &mut para.controls);
+    let controls = section
+        .paragraphs
+        .first_mut()
+        .map(|para| &mut para.controls);
     for control in controls.into_iter().flatten() {
         if let Control::SectionDef(def) = control {
             edit(def);

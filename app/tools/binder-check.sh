@@ -10,7 +10,7 @@ cp "$SAMPLES/footnote-01.hwp" "$DIR/2 서약서.hwp"
 cp "$SAMPLES/biz_plan.hwp" "$DIR/10 계획표.hwp"
 echo "한글 문서가 아님" > "$DIR/깨진 문서.hwp"; echo "메모" > "$DIR/메모.txt"
 open -g -j -n --stdout "$LOG" --stderr "$LOG" --env OPENHWP_BINDERTEST=1 -a "$APP" "$DIR" --args -ApplePersistenceIgnoreState YES
-for _ in $(seq 1 100); do sleep 1; pgrep -f "$APP/Contents/MacOS/" >/dev/null || break; done
+for _ in $(seq 1 220); do sleep 1; pgrep -f "$APP/Contents/MacOS/" >/dev/null || break; done
 pkill -f "$APP/Contents/MacOS/" && echo "(시간 초과로 종료)"
 grep "^\[binder[] ]" "$LOG"
 [ -n "$SHOT" ] && sed -n 's/^\[binder-shot\] //p' "$LOG" | base64 -d > "$SHOT"
