@@ -53,6 +53,9 @@ enum MainMenu {
         menu.addItem(item("저장", #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item("다른 이름으로 저장…", #selector(NSDocument.saveAs(_:)), "s", [.command, .shift]))
         menu.addItem(item("복귀…", #selector(NSDocument.revertToSaved(_:))))
+        let versions = NSMenuItem(title: "이전 버전", action: nil, keyEquivalent: "")
+        versions.submenu = MainActor.assumeIsolated { VersionMenu.make() }
+        menu.addItem(versions)
         menu.addItem(.separator())
         menu.addItem(item("PDF로 내보내기…", #selector(HwpFileDocument.exportPDF(_:))))
         menu.addItem(item("인쇄…", #selector(NSDocument.printDocument(_:)), "p"))
