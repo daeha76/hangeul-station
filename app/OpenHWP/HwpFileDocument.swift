@@ -110,6 +110,9 @@ final class HwpFileDocument: NSDocument {
         #if DEBUG
         if FreezeTest.enabled { return false } // 멈춤 점검은 열자마자 글자를 친다
         #endif
+        #if DEBUG
+        if VersionTest.enabled { return false }
+        #endif
         return dataToLoad != nil && !opensForEditing
     }
     private var opensForEditing = false
@@ -130,6 +133,8 @@ final class HwpFileDocument: NSDocument {
         }
     }
     private var isReading = false
+    /// 맥 버전 기록에 이전 내용을 남기는 규칙 (VersionHistory.swift)
+    var history = VersionHistory()
 
     override func makeWindowControllers() {
         let controller = EditorWindowController(startInReader: startsInReader)
@@ -164,6 +169,9 @@ final class HwpFileDocument: NSDocument {
             updateChangeCount(.changeCleared)
             #if DEBUG
             if let name = SelfTest.pdfCheckName, let editor { await SelfTest.pdfCheck(editor, data: data, name: name) }
+            #endif
+            #if DEBUG
+            if VersionTest.enabled, let editor { await VersionTest.run(doc: self, editor: editor) }
             #endif
             #if DEBUG
             if ReaderTest.enabled, let editor { await ReaderTest.run(doc: self, editor: editor) }
@@ -306,7 +314,9 @@ final class HwpFileDocument: NSDocument {
         let fm = FileManager.default
         do {
             let bytes = try data(ofType: typeName)
+            if op == .saveAsOperation { history = VersionHistory() } // 다른 파일이 된다
             if fm.fileExists(atPath: url.path) {
+                if url == fileURL { history.keep(url, for: op) }
                 try Self.replace(url, with: bytes)
             } else {
                 try bytes.write(to: url) // 새 파일: 덮어쓸 원본이 없다
