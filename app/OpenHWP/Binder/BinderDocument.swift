@@ -1,5 +1,5 @@
 // 문서 묶음 = 맥의 실제 폴더. 폴더 안 HWP·HWPX를 한 권처럼 이어 보고, 순서를 바꾸고, 한 번에 PDF·인쇄로 뽑는다.
-// 비유: 서류철. 서류는 폴더에 그대로 있고, 앱은 차례표(BinderOrder)만 적는다. 문서 내용은 고치지 않는다.
+// 비유: 서류철. 서류는 폴더에 그대로 있고, 앱은 차례표(BinderOrder)만 적는다. 문서 내용은 사용자가 바꾼 순서로 저장할 때(BinderReorder)만 고친다.
 import AppKit
 import BinderKit
 import PDFKit
@@ -32,6 +32,9 @@ final class BinderItem: NSObject {
     fileprivate(set) var pages: [BinderPage] = []
     /// 앞쪽에서 글이나 표가 이어지는 쪽 번호
     fileprivate(set) var continued: Set<Int> = []
+    fileprivate(set) var places: [BinderConverter.Place] = []
+    /// 바꾼 순서의 문서를 만드는 중 (BinderReorder.swift)
+    var isReordering = false
     /// PDFPage는 자기 문서가 사라지면 못 쓴다
     fileprivate var pdf: PDFDocument?
 
@@ -53,7 +56,6 @@ final class BinderDocument: NSDocument {
     private(set) var items: [BinderItem] = []
     private var order = BinderOrder()
     private var history: [BinderOrder] = []
-    private var converter: BinderConverter?
     private var working: Task<Void, Never>?
     private var watcher: DispatchSourceFileSystemObject?
     private var rescan: Task<Void, Never>?
@@ -64,6 +66,8 @@ final class BinderDocument: NSDocument {
     var onNotice: ((String) -> Void)?
     /// 이어진 글이 끊기는 옮기기를 어떻게 할지 묻는다. 고른 순서를 돌려주면 그대로 옮긴다(nil이면 그만둔다).
     var askBrokenMove: ((PageMove, @escaping ([Int]?) -> Void) -> Void)?
+    /// 바꾼 순서로 만든 문서를 어디에 저장할지 묻는다 (BinderReorder.swift)
+    var askSave: ((BinderReorder) async -> BinderReorder.Target?)?
 
     private var window: BinderWindowController? { windowControllers.first as? BinderWindowController }
     /// PDF·인쇄에 들어갈 문서
@@ -167,29 +171,21 @@ final class BinderDocument: NSDocument {
         working = Task { [weak self] in
             while !Task.isCancelled, let self, let item = self.items.first(where: \.isWaiting) { await self.convert(item) }
             self?.working = nil
-            self?.converter = nil // 편집기는 메모리를 많이 쓴다. 다 끝나면 치운다
         }
     }
 
     private func convert(_ item: BinderItem) async {
-        let converter = self.converter ?? BinderConverter()
-        self.converter = converter
         let stamp = item.stamp, url = item.url
         do {
             let data = try await Task.detached { try Data(contentsOf: url) }.value
             guard DocType.sniff(data) != nil else { throw SaveIssue.notHwp }
-            let converted = try await converter.convert(data, fileName: item.file)
-            let pdf = converted.pdf
+            let converted = try await BinderConverter.convert(data, fileName: item.file)
             guard item.stamp == stamp else { return } // 바꾸는 사이 또 고쳤다: 다음 차례에 다시
-            let natural = (0..<pdf.pageCount).compactMap { i in pdf.page(at: i).map { BinderPage(number: i + 1, pdf: $0) } }
-            if order.dropStalePages(file: item.file, count: natural.count) {
+            if order.dropStalePages(file: item.file, count: converted.pdf.pageCount) {
                 saveOrder()
                 onNotice?("‘\(item.title)’의 쪽 수가 바뀌어 쪽 순서를 원래대로 되돌렸어요.")
             }
-            item.pdf = pdf
-            item.continued = converted.continued
-            item.pages = order.pageOrder(file: item.file, count: natural.count).map { natural[$0 - 1] }
-            item.state = .ready
+            show(converted, in: item)
         } catch {
             guard item.stamp == stamp, !Task.isCancelled else { return }
             item.pages = []
@@ -197,6 +193,48 @@ final class BinderDocument: NSDocument {
             item.state = .failed(error.localizedDescription)
         }
         onChange?()
+    }
+
+    private func show(_ converted: BinderConverter.Converted, in item: BinderItem) {
+        let pdf = converted.pdf
+        let natural = (0..<pdf.pageCount).compactMap { i in pdf.page(at: i).map { BinderPage(number: i + 1, pdf: $0) } }
+        item.pdf = pdf
+        item.continued = converted.continued
+        item.places = converted.places
+        item.pages = order.pageOrder(file: item.file, count: natural.count).map { natural[$0 - 1] }
+        item.state = .ready
+    }
+
+    /// 지금 파일의 수정 표시
+    static func stamp(of url: URL) -> BinderItem.Stamp? {
+        var url = url
+        url.removeAllCachedResourceValues()
+        return (try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]))
+            .map { BinderItem.Stamp(modified: $0.contentModificationDate, size: $0.fileSize) }
+    }
+
+    /// 바꾼 순서를 원본에 적은 뒤: 이제 그 순서가 문서의 원래 순서다. 되돌리기 기록의 옛 쪽 번호도 뜻을 잃는다.
+    func didOverwrite(_ item: BinderItem, with converted: BinderConverter.Converted) {
+        order.resetPages(file: item.file)
+        history = history.map { var old = $0; old.resetPages(file: item.file); return old }
+        if let stamp = Self.stamp(of: item.url) { item.stamp = stamp }
+        show(converted, in: item)
+        saveOrder()
+        onChange?()
+    }
+
+    /// 묶음 폴더 안에 저장한 사본은 빼 둔다(같은 내용이 두 번 인쇄되지 않게)
+    /// 이미 있던 문서를 갈아 끼웠으면 그 자리를 그대로 두고 false.
+    func excludeCopy(_ file: String) -> Bool {
+        guard !items.contains(where: { $0.file == file }) else {
+            refresh()
+            return false
+        }
+        order.adopt(files: [file])
+        order.setExcluded(true, file: file)
+        saveOrder()
+        refresh()
+        return true
     }
 
     // MARK: 순서 바꾸기

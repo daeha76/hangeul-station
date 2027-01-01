@@ -37,3 +37,13 @@ func 열기_렌더_검증저장(name: String) throws {
     #expect(!html.contains("<svg"))
     #expect(throws: HwpError.openFailed) { try PreviewHTML.make(from: Data("x".utf8)) }
 }
+
+@Test func 쪽_순서_바꾸기_입력_검사() throws {
+    let data = try fixture("sample1.hwpx")
+    let first = HwpPageStart(section: 0, para: 0)
+    #expect(try HwpDocument(data: HwpReorder.make(data, starts: [first], order: [1])).pageCount == HwpDocument(data: data).pageCount)
+    #expect(throws: ReorderFailure.argument) { try HwpReorder.make(data, starts: [first], order: [2]) }
+    #expect(throws: ReorderFailure.argument) { try HwpReorder.make(data, starts: [first], order: [0]) }
+    #expect(throws: ReorderFailure.argument) { try HwpReorder.make(data, starts: [first], order: [1, 2]) }
+    #expect(throws: ReorderFailure.joined) { try HwpReorder.make(data, starts: [first, first], order: [2, 1]) }
+}

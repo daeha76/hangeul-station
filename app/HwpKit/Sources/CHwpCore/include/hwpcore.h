@@ -10,13 +10,15 @@ typedef struct HwpDoc HwpDoc;
 #define HWP_FORMAT_HWP 1
 #define HWP_FORMAT_HWPX 2
 
-/* hwp_save_verified 의 out_err 사유 코드 */
+/* hwp_save_verified·hwp_reorder_pages 의 out_err 사유 코드 (6·7은 hwp_reorder_pages 만) */
 #define HWP_OK 0
 #define HWP_ERR_ARGUMENT 1
 #define HWP_ERR_SERIALIZE 2
 #define HWP_ERR_REOPEN 3
 #define HWP_ERR_MISMATCH 4
 #define HWP_ERR_PANIC 5
+#define HWP_ERR_JOINED 6
+#define HWP_ERR_UNSUPPORTED 7
 
 HwpDoc *hwp_open(const uint8_t *data, size_t len);
 void hwp_close(HwpDoc *doc);
@@ -24,6 +26,10 @@ int64_t hwp_page_count(const HwpDoc *doc);
 char *hwp_render_page_svg(const HwpDoc *doc, uint32_t page);
 uint8_t *hwp_save_verified(const HwpDoc *doc, int32_t format, size_t *out_len, int32_t *out_err);
 int32_t hwp_check_bytes(const uint8_t *data, size_t len, int32_t format);
+/* 쪽 순서를 바꾼 문서(원래 형식). sections[p]·paras[p] = 원래 p쪽이 시작하는 구역·문단, order[i] = i번째에 올 원래 쪽.
+   모두 0부터. 실패하면 NULL + out_err. hwp_bytes_free 로 해제 */
+uint8_t *hwp_reorder_pages(const uint8_t *data, size_t len, const uint32_t *sections, const uint32_t *paras,
+                           const uint32_t *order, size_t count, size_t *out_len, int32_t *out_err);
 /* 본문 텍스트(UTF-8, NUL 없음). max_bytes 0 = 제한 없음. hwp_bytes_free 로 해제. Spotlight 색인용 */
 uint8_t *hwp_extract_text(const uint8_t *data, size_t len, size_t max_bytes, size_t *out_len);
 void hwp_string_free(char *s);

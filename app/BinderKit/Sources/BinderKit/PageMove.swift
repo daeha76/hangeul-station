@@ -53,3 +53,20 @@ public struct PageMove: Equatable, Sendable {
         Set(order.indices.dropFirst().filter { isLinked(order, $0, continued) }.map { order[$0] })
     }
 }
+
+/// 떨어진 이어진 쪽을 다시 붙인 순서. HWP 문단이나 표는 쪽 사이에서 끊을 수 없어, 문서로 저장할 때는 붙여야 한다.
+public enum PageJoin {
+    public static func joined(_ order: [Int], continued: Set<Int>) -> [Int] {
+        var chains: [[Int]] = []
+        for page in order.sorted() {
+            if continued.contains(page), !chains.isEmpty { chains[chains.count - 1].append(page) } else { chains.append([page]) }
+        }
+        let place = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        func arranged(_ pick: ([Int]) -> Int?) -> [Int] {
+            chains.sorted { (pick($0.compactMap { place[$0] }) ?? 0) < (pick($1.compactMap { place[$0] }) ?? 0) }.flatMap { $0 }
+        }
+        // 한 덩어리 가운데 앞에 놓인 쪽을 따라간다. 그러면 옮긴 것이 없던 일이 될 때는 뒤에 놓인 쪽을 따라간다.
+        let front = arranged { $0.min() }
+        return front == order.sorted() ? arranged { $0.max() } : front
+    }
+}

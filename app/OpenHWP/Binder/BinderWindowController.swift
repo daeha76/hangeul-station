@@ -55,6 +55,10 @@ final class BinderWindowController: NSWindowController, NSWindowDelegate, NSTool
         binder.onChange = { [weak self] in self?.reload() }
         binder.onNotice = { [weak self] in self?.notify($0) }
         binder.askBrokenMove = { [weak self] in self?.ask($0, then: $1) }
+        binder.askSave = { [weak self] made in
+            guard let window = self?.window else { return nil }
+            return await made.ask(in: window)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged(_:)), name: .PDFViewPageChanged, object: pdfView)
         reload()
     }
@@ -260,6 +264,16 @@ final class BinderWindowController: NSWindowController, NSWindowDelegate, NSTool
 
     /// 지금 보고 있는 쪽의 문서를 수정 화면으로 연다
     @objc private func editCurrent(_ sender: Any?) { currentPlace.map { binder.edit($0.item) } }
+
+    /// 파일 > 바꾼 순서로 한글 문서 저장…: 지금 보고 있는 쪽의 문서
+    @objc func saveReordered(_ sender: Any?) {
+        guard let item = currentPlace?.item else { return }
+        Task { await binder.saveReordered(item) }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(saveReordered(_:)) || currentPlace.map { binder.canSaveReordered($0.item) } == true
+    }
 
     @objc private func addDocuments(_ sender: Any?) {
         guard let window else { return }
