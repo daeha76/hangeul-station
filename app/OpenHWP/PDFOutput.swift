@@ -37,12 +37,29 @@ enum PDFOutput {
                 }
             }
             let pdf = try await PagePDFRenderer().render(input)
-            guard let operation = printOperation(for: pdf, title: baseName(input.fileName)) else {
-                throw OutputError.printUnavailable
-            }
-            if let window { operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) }
-            else { operation.run() }
+            try runPrint(pdf, title: baseName(input.fileName), window: window)
         }
+    }
+
+    // MARK: 이미 만든 PDF (문서 묶음)
+
+    static func savePDF(_ pdf: PDFDocument, name: String, window: NSWindow?, owner: AnyObject) async {
+        await run(owner: owner, window: window) {
+            guard let choice = await chooseDestination(suggestedName: name + ".pdf", memoCount: 0, window: window) else { return }
+            try write(pdf, to: choice.url)
+        }
+    }
+
+    static func printPDF(_ pdf: PDFDocument, title: String, window: NSWindow?, owner: AnyObject) async {
+        await run(owner: owner, window: window) {
+            try runPrint(pdf, title: title, window: window)
+        }
+    }
+
+    private static func runPrint(_ pdf: PDFDocument, title: String, window: NSWindow?) throws {
+        guard let operation = printOperation(for: pdf, title: title) else { throw OutputError.printUnavailable }
+        if let window { operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil) }
+        else { operation.run() }
     }
 
     // MARK: 공통

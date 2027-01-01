@@ -113,7 +113,24 @@ final class HwpFileDocument: NSDocument {
         #if DEBUG
         if VersionTest.enabled { return false }
         #endif
-        return dataToLoad != nil
+        return dataToLoad != nil && !opensForEditing
+    }
+    private var opensForEditing = false
+
+    /// 문서 묶음의 "수정하기": 넘겨보기를 거치지 않고 바로 수정 화면으로 연다. 이미 열려 있으면 그 창을 앞으로.
+    static func openForEditing(_ url: URL) {
+        let controller = NSDocumentController.shared
+        controller.openDocument(withContentsOf: url, display: false) { document, alreadyOpen, error in
+            if let error { NSApplication.shared.presentError(error) }
+            guard let document = document as? HwpFileDocument else { return }
+            if document.windowControllers.isEmpty {
+                document.opensForEditing = true
+                document.makeWindowControllers()
+            } else if alreadyOpen, document.isReading {
+                document.toggleReader(nil)
+            }
+            document.showWindows()
+        }
     }
     private var isReading = false
     /// 맥 버전 기록에 이전 내용을 남기는 규칙 (VersionHistory.swift)

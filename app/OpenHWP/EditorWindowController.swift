@@ -27,7 +27,9 @@ final class EditorWindowController: NSWindowController, WKNavigationDelegate, WK
     #endif
 
     /// - Parameter startInReader: 문서를 넘겨보기(읽기 화면)로 먼저 보여 준다
-    init(startInReader: Bool = false) {
+    /// - Parameter temporaryStore: 화면에 띄우지 않는 편집기(문서 묶음의 쪽 그리기). 복구본·설정을 디스크에 남기지 않고,
+    ///   물어볼 사람이 없으므로 암호 창은 바로 닫는다(그 문서는 열기 실패가 된다)
+    init(startInReader: Bool = false, temporaryStore: Bool = false) {
         let config = WKWebViewConfiguration()
         // DESKTOP_HOST.md: 복구본(IndexedDB)은 Studio가 관리하므로 영속 저장소가 전제다.
         // 에디터 전용 저장소(앱 전용, 다른 웹 데이터와 분리). 비영속으로 두면 글꼴 확인 결과 같은
@@ -36,12 +38,17 @@ final class EditorWindowController: NSWindowController, WKNavigationDelegate, WK
         // 평소 쓰는 OpenHWP가 켜져 있으면 점검 프로세스의 에디터가 아무 출력 없이 멈춘다.
         config.websiteDataStore = SelfTest.arguments == nil ? Self.editorDataStore : Self.selfTestDataStore
         #if DEBUG
-        if FreezeTest.enabled || ReaderTest.enabled || VersionTest.enabled || SelfTest.pdfCheckName != nil { config.websiteDataStore = FreezeTest.dataStore } // 점검은 평소 저장소를 안 건드린다
+        if FreezeTest.enabled || ReaderTest.enabled || BinderTest.enabled || VersionTest.enabled || SelfTest.pdfCheckName != nil { config.websiteDataStore = FreezeTest.dataStore } // 점검은 평소 저장소를 안 건드린다
         #endif
+        if temporaryStore { config.websiteDataStore = .nonPersistent() }
         config.setURLSchemeHandler(StudioSchemeHandler(), forURLScheme: StudioSchemeHandler.scheme)
         let content = config.userContentController
         content.addUserScript(WKUserScript(source: StudioBridge.userScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(WeakScriptHandler(bridge), name: StudioBridge.handlerName)
+        if temporaryStore {
+            content.addUserScript(WKUserScript(source: Self.selfTestFontPromptDismiss.replacingOccurrences(of: "/글꼴/", with: "/암호|password/i"),
+                                               injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         if startInReader {
             content.addUserScript(WKUserScript(source: StudioBridge.startInReaderScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }

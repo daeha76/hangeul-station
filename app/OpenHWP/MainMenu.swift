@@ -48,11 +48,13 @@ enum MainMenu {
         let menu = NSMenu(title: "파일")
         menu.addItem(item("새 문서", #selector(NSDocumentController.newDocument(_:)), "n"))
         menu.addItem(item("열기…", #selector(NSDocumentController.openDocument(_:)), "o"))
+        menu.addItem(item("문서 묶음 열기…", #selector(AppDelegate.openBinder(_:)), "o", [.command, .shift]))
         menu.addItem(.separator())
         menu.addItem(item("닫기", #selector(NSWindow.performClose(_:)), "w"))
         menu.addItem(item("저장", #selector(NSDocument.save(_:)), "s"))
         menu.addItem(item("다른 이름으로 저장…", #selector(NSDocument.saveAs(_:)), "s", [.command, .shift]))
         menu.addItem(item("복귀…", #selector(NSDocument.revertToSaved(_:))))
+        menu.addItem(item("바꾼 순서로 한글 문서 저장…", #selector(BinderWindowController.saveReordered(_:))))
         let versions = NSMenuItem(title: "이전 버전", action: nil, keyEquivalent: "")
         versions.submenu = MainActor.assumeIsolated { VersionMenu.make() }
         menu.addItem(versions)

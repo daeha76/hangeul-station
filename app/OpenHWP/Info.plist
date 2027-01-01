@@ -39,6 +39,14 @@
 			<key>LSItemContentTypes</key><array><string>com.hancom.hwp</string></array>
 			<key>NSDocumentClass</key><string>$(PRODUCT_MODULE_NAME).HwpFileDocument</string>
 		</dict>
+		<!-- 문서 묶음 = 폴더. Finder의 폴더 열기를 가로채지 않도록 Alternate(다음으로 열기·Dock 아이콘에 끌어다 놓기) -->
+		<dict>
+			<key>CFBundleTypeName</key><string>문서 묶음 (폴더)</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>public.folder</string></array>
+			<key>NSDocumentClass</key><string>$(PRODUCT_MODULE_NAME).BinderDocument</string>
+		</dict>
 	</array>
 	<!-- 한컴 앱이 없어도 형식을 알 수 있도록 "가져온" 형식으로 선언 (다른 앱 선언이 있으면 그쪽 우선) -->
 	<key>UTImportedTypeDeclarations</key>

@@ -17,6 +17,8 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 |---|---|
 | `core/` | Rust 코어(검증 저장, C FFI). `cargo test` |
 | `app/HwpKit/` | Swift 패키지(코어 연결, Quick Look HTML). `cargo build --release`(core) 뒤 `swift test` |
+| `app/BinderKit/` | 문서 묶음의 순서 규칙과 순서 파일 형식(화면 없음). `swift test` |
+| `app/OpenHWP/Binder/` | 문서 묶음(파일 > 문서 묶음 열기… ⇧⌘O). 묶음 = 실제 폴더이고 순서만 폴더 안 `.hangeul-station-binder.json`에 적는다. 쪽 그림은 문서마다 화면에 안 띄운 새 편집기로(돌려 쓰면 앞 문서가 불러온 글꼴이 남아 모양이 달라진다) 인쇄 경로(print.pages → PagePDFRenderer)를 돌려 만든 PDF라 따로 인쇄한 모양과 같다. 쪽 순서는 보기·PDF·인쇄에만 쓰고 HWP 원본은 고치지 않는다. 원하면 "바꾼 순서로 한글 문서 저장…"(`BinderReorder.swift` → `core/src/reorder.rs`)으로 사본을 만들거나 원본에 덮어쓴다: 묶음이 갈리는 문단에서 구역을 나눠 용지·머리말·쪽 번호 위치까지 옮기고, 다시 그려 달라진 쪽을 알려 준다. 이어진 쪽은 붙이고, 앞 구역의 바탕쪽을 이어받는 문서는 거절한다. 메모는 넣지 않는다 |
 | `app/` | XcodeGen 프로젝트. `xcodegen && xcodebuild -project OpenHWP.xcodeproj -scheme OpenHWP -configuration Release build` |
 | `web/build.sh` | rhwp-studio 0.9.2 sparse 체크아웃 → `web/patches/*.patch` 적용 → 오프라인 묶음 `web/dist` |
 | `web/patches/0001-…` | 한컴 원래 단축키(데스크톱 앱 전용) |
@@ -38,8 +40,10 @@ OpenHWP — 맥용 HWP/HWPX 편집기. rhwp(MIT) 엔진 + rhwp-studio 에디터 
 | `web/patches/0018-…` | 표 메뉴 채우기: 표 나누기·표 붙이기, 계산식…, 쉬운 계산식 6종(가로/세로 합계·평균·곱, Ctrl+Shift+H/V/J/B/K/N 과 같은 동작) |
 | `web/patches/0040-…` | 문서를 열 때 '로컬 글꼴 감지' 창을 띄우지 않고 바로 감지(기본). 도구 > 환경 설정 > 글꼴 > 로컬 글꼴에서 바로 감지·묻기·대체 글꼴 중 선택 |
 | `web/patches/0050-…` | 넘겨보기(읽기 화면, 다큐웍스식 보기 1단계): 있는 파일은 넘겨보기로, 새 문서는 수정 화면으로 연다. 쪽 그림은 인쇄와 같은 SVG(`src/reader/`), 가까운 쪽만 그린다. 앱은 문서 시작 전에 `<html data-reader="opening">` 을 찍고(StudioBridge) 요청 `reader {open}` 으로 바꾼다(보기 메뉴 ⌥⌘E). |
+| `web/patches/0060-…`, `0061-…` | 문서 묶음용: 글·표가 앞쪽에서 이어지는 쪽 번호(0060), 쪽마다 시작하는 구역·문단과 본문 영역(0061). 브리지 `pages.continued` |
 | `web/tools/reader-check.mjs` | 넘겨보기 브라우저 점검 25항목(`web/build.sh` 뒤 `node web/tools/reader-check.mjs [스크린샷 폴더]`) |
 | `app/tools/reader-check.sh` | 개발용 빌드로 넘겨보기 점검 8항목(숨긴 채·점검 전용 저장소) |
+| `app/tools/binder-check.sh` | 개발용 빌드로 문서 묶음 점검(숨긴 채·점검 전용 저장소, 오픈소스 샘플 폴더) |
 | `web/tools/table-tools-check.mjs` | 0013·0014·0018 기능 브라우저 점검 24항목(되돌리기·hwp 다시 열기 포함) |
 | `web/tools/table-resize-check.mjs` | 나눈 셀·합친 셀 표에서 셀 하나 크기 조절 무작위 점검 + 되돌리기(실행법은 hancom-keys-check 와 같음) |
 | `web/tools/table-full-check.mjs` | 표 기능 전체 점검 45항목(만들기·이동/입력·높이·셀 블록·크기·줄/칸·합치기/나누기·표 나누기/붙이기·캡션·지우기·속성 창·계산·연속 되돌리기·hwp/hwpx 저장 후 다시 열기). 점검 브라우저는 `--disable-frame-rate-limit` 필수(없으면 이 Mac 에서 화면 갱신이 멈춰 셀 주소 점검 등이 실패) |
